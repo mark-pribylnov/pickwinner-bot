@@ -1,5 +1,11 @@
 # Agent rules
 
+## Docs
+
+Update the docs in the same change as the code. Do not finish the change while a doc still describes the old behavior.
+
+A doc that mentions the changed command, reply, or rule gets the new wording. Write the words a player sees. For the game, that is `docs/state.md`, `README.md`, and `bot-description.md`: the menu label, the `/help` line, and the reply. For hosting, that is `docs/hosting.md`. A handoff note in `docs/` that describes the changed behavior gets the same update.
+
 ## Development state
 
 `docs/state.md` is the current picture of the app. It has three parts: what the app does, what it does not do, and what is planned. If nothing is planned, the planned part says so.

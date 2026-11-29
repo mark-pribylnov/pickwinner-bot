@@ -7,7 +7,7 @@ A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md`
 ## Has
 
 - A Telegram group game on grammY and Postgres. Local `npm run dev` long-polls. Cloud Run receives commands at `/telegram`.
-- Russian commands `/pwreg`, `/pw`, `/pwstats`, `/pwall`, `/pwold`, `/pwme`, and `/pwrules`, plus `/start` and `/help`. The menu shows the seven game commands, in Russian. All player-facing text is Russian.
+- Russian commands `/pwreg`, `/pw`, `/pwstats`, `/pwall`, `/pwold`, `/pwme`, and `/pwrules`, plus `/start` and `/help`. The menu shows the seven game commands, in Russian. The `/pwold` menu line is `Старый топ из Sublime Bot`. `/help` lists `/pwold — старый топ из Sublime Bot`. All player-facing text is Russian.
 - The game day is a Moscow date (UTC+3). It rolls at midnight Moscow. `/pwrules` says so. A year is the Moscow year.
 - One winner per group per Moscow day. The draw is even among registered players, at least two, and the sender can win. The winner is saved before the reply.
 - The first `/pw` of the day sends a short skit, then a reveal with a mention of the winner. A later `/pw` that day sends one result line that names the winner and skips the skit.

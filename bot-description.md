@@ -8,7 +8,7 @@ A Telegram bot for a group. The game and every reply are in Russian.
 - `/pw` — run the draw.
 - `/pwstats` — top 10 for the current year.
 - `/pwall` — top 10 of all time for this bot.
-- `/pwold` — imported Sublime all-time top 10. The message says those numbers stay out of the Pickwinner stats.
+- `/pwold` — imported Sublime all-time top 10. The menu label is `Старый топ из Sublime Bot`. The message says those numbers stay out of the Pickwinner stats.
 - `/pwme` — your own all-time count for this bot.
 - `/pwrules` — the rules.
 

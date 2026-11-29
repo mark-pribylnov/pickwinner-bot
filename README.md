@@ -6,7 +6,7 @@ A Telegram bot for a group. The game and every reply are in Russian.
 - `/pw` runs the draw. It needs at least two registered players, and the sender can win. The first draw of the day sends a short skit and a mention of the winner. A later `/pw` that day sends one line with the winner's name.
 - `/pwstats` shows the top 10 for the current year.
 - `/pwall` shows the top 10 of all time for this bot.
-- `/pwold` shows the imported Sublime all-time top 10, and says those numbers stay out of the Pickwinner stats.
+- `/pwold` shows the imported Sublime all-time top 10, and says those numbers stay out of the Pickwinner stats. The menu label is `Старый топ из Sublime Bot`.
 - `/pwme` shows your own all-time count for this bot.
 - `/pwrules` shows the rules.
 
