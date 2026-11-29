@@ -5,15 +5,16 @@ A Telegram bot for a group. The game and every reply are in Russian.
 - `/pwreg` registers you. You stay registered until you leave the group.
 - `/pw` runs the draw. It needs at least two registered players, and the sender can win. The first draw of the day sends a short skit and a mention of the winner. A later `/pw` that day sends one line with the winner's name.
 - `/pwstats` shows the top 10 for the current year.
-- `/pwall` shows the top 10 of all time.
-- `/pwme` shows your own all-time count.
+- `/pwall` shows the top 10 of all time for this bot.
+- `/pwold` shows the imported Sublime all-time top 10, and says those numbers stay out of the Pickwinner stats.
+- `/pwme` shows your own all-time count for this bot.
 - `/pwrules` shows the rules.
 
 The game day is a Moscow day (UTC+3). It resets at midnight Moscow, and `/pwrules` says so. The score stays on the Telegram user id. The top 10 includes people who left, as long as their count is above 0.
 
 `npm run dev` starts the bot in maintenance mode. It does not play. It answers every command with a maintenance line, and the part after `Попробуйте позже` is a spoiler.
 
-`npm run import-history` loads old totals from `history.json` as numbers. `history.example.json` shows the shape.
+`npm run import-history` loads old Sublime totals from `history.json` as numbers. `/pwold` shows the all-time numbers. The other stat commands count only this bot's picks. `history.example.json` shows the shape.
 
 ## Requirements
 

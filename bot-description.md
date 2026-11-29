@@ -7,8 +7,9 @@ A Telegram bot for a group. The game and every reply are in Russian.
 - `/pwreg` — register.
 - `/pw` — run the draw.
 - `/pwstats` — top 10 for the current year.
-- `/pwall` — top 10 of all time.
-- `/pwme` — your own all-time count.
+- `/pwall` — top 10 of all time for this bot.
+- `/pwold` — imported Sublime all-time top 10. The message says those numbers stay out of the Pickwinner stats.
+- `/pwme` — your own all-time count for this bot.
 - `/pwrules` — the rules.
 
 `/start` and `/help` list the commands. The game commands work in group chats. In a private chat or a channel the bot says the game is for groups only.
@@ -29,9 +30,9 @@ The first `/pw` of the day sends a short skit and a mention of the winner. A lat
 
 Every win is saved on the person's Telegram user id. The score stays with that id, so a changed username does not reset it.
 
-Old totals can be loaded from a file as plain numbers.
+Old Sublime totals can be loaded from a file as plain numbers. `/pwold` shows the all-time numbers and says they stay out of the Pickwinner stats. `/pwstats`, `/pwall`, and `/pwme` count only this bot's picks.
 
-The stats list people with a count above 0, and that includes people who left. They show the top 10, highest first, and end with the number of registered players. `/pwstats` counts the current year. `/pwall` counts all time. A person with no username is shown by first name.
+The stats list people with a count above 0, and that includes people who left. They show the top 10, highest first, and end with the number of registered players. `/pwstats` counts the current year. `/pwall` counts all time for this bot. A person with no username is shown by first name.
 
 ## Maintenance
 

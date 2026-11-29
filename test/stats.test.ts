@@ -1,12 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { allTimeTotal, formatBoard, meLine, yearTotal } from "../src/stats.js";
-
-test("year total drops the imported year after that year", () => {
-  assert.equal(yearTotal({ importedYear: 36, importedForYear: 2026, currentYear: 2026, picks: 1 }), 37);
-  assert.equal(yearTotal({ importedYear: 36, importedForYear: 2026, currentYear: 2027, picks: 2 }), 2);
-  assert.equal(allTimeTotal(146, 1), 147);
-});
+import { formatBoard, meLine } from "../src/stats.js";
 
 test("the board is a top 10 with a participant count", () => {
   const rows = [

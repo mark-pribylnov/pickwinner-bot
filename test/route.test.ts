@@ -18,6 +18,7 @@ function spies(): RouteDeps & { calls: string[] } {
     play: reply("play"),
     yearStats: reply("yearStats"),
     allTimeStats: reply("allTimeStats"),
+    sublimeStats: reply("sublimeStats"),
     me: reply("me"),
     memberLeft: async () => {
       calls.push("left");
@@ -65,13 +66,14 @@ test("each group command calls its handler", async () => {
     ["pwreg", "register"],
     ["pwstats", "yearStats"],
     ["pwall", "allTimeStats"],
+    ["pwold", "sublimeStats"],
     ["pwme", "me"],
   ] as const;
   for (const [name, call] of expected) {
     assert.deepEqual(await route(command(name, "group"), deps), textReply("ok"));
     assert.equal(deps.calls.at(-1), call);
   }
-  assert.deepEqual(deps.calls, ["play", "register", "yearStats", "allTimeStats", "me"]);
+  assert.deepEqual(deps.calls, ["play", "register", "yearStats", "allTimeStats", "sublimeStats", "me"]);
 });
 
 test("the English commands are gone", async () => {

@@ -18,12 +18,12 @@ import { textReply, type Reply } from "./reply.js";
 import { buildSkit, scripts } from "./scripts.js";
 import {
   allTimeHeader,
-  allTimeTotal,
   emptyBoard,
   formatBoard,
   meLine,
+  sublimeHeader,
+  sublimeNote,
   yearHeader,
-  yearTotal,
 } from "./stats.js";
 
 export type Actor = {
@@ -95,8 +95,20 @@ export async function meStats(pool: Pool, actor: Actor): Promise<Reply> {
   await updateProfile(pool, actor);
   const players = await listPlayers(pool, actor.chatId);
   const self = players.find((player) => player.userId === actor.userId);
-  const count = self ? allTimeTotal(self.importedAllTime, self.score) : 0;
-  return textReply(meLine(self ?? actor, count));
+  return textReply(meLine(self ?? actor, self?.score ?? 0));
+}
+
+export async function sublimeStats(pool: Pool, actor: Actor): Promise<Reply> {
+  await updateProfile(pool, actor);
+  const players = await listPlayers(pool, actor.chatId);
+  const empty = emptyBoard(players);
+  if (empty) return textReply(empty);
+  const rows = players.map((player) => ({
+    name: plainName(player),
+    count: player.importedAllTime,
+  }));
+  const participants = players.filter((player) => player.registered).length;
+  return textReply(`${formatBoard(sublimeHeader, rows, participants)}\n\n${sublimeNote}`);
 }
 
 async function board(pool: Pool, actor: Actor, now: Date, which: "year" | "all"): Promise<Reply> {
@@ -104,19 +116,11 @@ async function board(pool: Pool, actor: Actor, now: Date, which: "year" | "all")
   const players = await listPlayers(pool, actor.chatId);
   const empty = emptyBoard(players);
   if (empty) return textReply(empty);
-  const year = gameYear(now);
-  const picks = which === "year" ? await countPicksByUser(pool, actor.chatId, year) : new Map<string, number>();
+  const picks =
+    which === "year" ? await countPicksByUser(pool, actor.chatId, gameYear(now)) : new Map<string, number>();
   const rows = players.map((player) => ({
     name: plainName(player),
-    count:
-      which === "year"
-        ? yearTotal({
-            importedYear: player.importedYear,
-            importedForYear: player.importedForYear,
-            currentYear: year,
-            picks: picks.get(player.userId) ?? 0,
-          })
-        : allTimeTotal(player.importedAllTime, player.score),
+    count: which === "year" ? (picks.get(player.userId) ?? 0) : player.score,
   }));
   const participants = players.filter((player) => player.registered).length;
   const header = which === "year" ? yearHeader : allTimeHeader;

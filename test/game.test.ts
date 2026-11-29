@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import type { Pool } from "pg";
 import { closePool, createPool, getPick, listPlayers, migrate, tryRecordPick } from "../src/db.js";
-import { allTimeStats, meStats, memberJoined, memberLeft, play, register, yearStats } from "../src/game.js";
+import { allTimeStats, meStats, memberJoined, memberLeft, play, register, sublimeStats, yearStats } from "../src/game.js";
 import { textReply } from "../src/reply.js";
 import type { MemberView } from "../src/members.js";
 import { testDatabaseUrl } from "./postgres.js";
@@ -138,7 +138,7 @@ test("leaving keeps the score, and rejoining does not register", async () => {
   assert.equal(afterRegister?.registered, true);
 });
 
-test("year stats include the import only in that Moscow year", async () => {
+test("regular stats count only this bot's picks", async () => {
   const chatId = randomUUID();
   await register(pool, { chatId, userId: "1", username: "mark_pribylnov", firstName: "Mark" });
   await register(pool, { chatId, userId: "2", username: "davidovich_sales", firstName: "Vlad" });
@@ -158,13 +158,51 @@ test("year stats include the import only in that Moscow year", async () => {
   assert.equal(during.kind, "text");
   assert.equal(after.kind, "text");
   if (during.kind === "text" && after.kind === "text") {
-    assert.match(during.text, /1\. mark_pribylnov — 37 раз\(а\)/);
+    assert.match(during.text, /1\. mark_pribylnov — 1 раз\(а\)/);
+    assert.doesNotMatch(during.text, /146|36|37/);
     assert.doesNotMatch(after.text, /mark_pribylnov/);
   }
   const all = await allTimeStats(pool, actor, new Date("2026-12-31T21:00:00.000Z"));
   const mine = await meStats(pool, { chatId, userId: "1", username: "mark_pribylnov", firstName: "Mark" });
-  if (all.kind === "text") assert.match(all.text, /mark_pribylnov — 147 раз\(а\)/);
-  if (mine.kind === "text") assert.equal(mine.text, "@mark_pribylnov, ты был(а) пидором дня — 147 раз!");
+  if (all.kind === "text") {
+    assert.match(all.text, /mark_pribylnov — 1 раз\(а\)/);
+    assert.doesNotMatch(all.text, /146|147/);
+  }
+  if (mine.kind === "text") assert.equal(mine.text, "@mark_pribylnov, ты был(а) пидором дня — 1 раз!");
+});
+
+test("sublime stats show the imported all-time total and stay separate", async () => {
+  const chatId = randomUUID();
+  await register(pool, { chatId, userId: "1", username: "mark_pribylnov", firstName: "Mark" });
+  await register(pool, { chatId, userId: "2", username: "zjvox", firstName: "Влад" });
+  await pool.query(
+    `UPDATE players
+     SET imported_all_time = 147, score = 1
+     WHERE chat_id = $1 AND user_id = '1'`,
+    [chatId],
+  );
+  await pool.query(
+    `UPDATE players
+     SET imported_all_time = 161, score = 2
+     WHERE chat_id = $1 AND user_id = '2'`,
+    [chatId],
+  );
+  const reply = await sublimeStats(pool, { chatId, userId: "1", username: "mark_pribylnov", firstName: "Mark" });
+  assert.equal(reply.kind, "text");
+  if (reply.kind === "text") {
+    assert.equal(
+      reply.text,
+      [
+        "Топ-10 пидоров Sublime за все время:",
+        "1. zjvox — 161 раз(а)",
+        "2. mark_pribylnov — 147 раз(а)",
+        "",
+        "Всего участников — 2",
+        "",
+        "Это статистика старого бота Sublime. Эти числа не учитываются в статистике Pickwinner.",
+      ].join("\n"),
+    );
+  }
 });
 
 test("a leaver stays on the board and an empty chat does not", async () => {

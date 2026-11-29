@@ -7,6 +7,7 @@ export type RouteDeps = {
   play: (actor: Actor) => Promise<Reply>;
   yearStats: (actor: Actor) => Promise<Reply>;
   allTimeStats: (actor: Actor) => Promise<Reply>;
+  sublimeStats: (actor: Actor) => Promise<Reply>;
   me: (actor: Actor) => Promise<Reply>;
   memberLeft: (chatId: string, userId: string) => Promise<void>;
   memberJoined: (actor: Actor) => Promise<void>;
@@ -30,6 +31,7 @@ export async function route(event: RouteEvent, deps: RouteDeps): Promise<Reply |
     if (event.command === "pw") return deps.play(event.actor);
     if (event.command === "pwstats") return deps.yearStats(event.actor);
     if (event.command === "pwall") return deps.allTimeStats(event.actor);
+    if (event.command === "pwold") return deps.sublimeStats(event.actor);
     if (event.command === "pwme") return deps.me(event.actor);
     return null;
   }

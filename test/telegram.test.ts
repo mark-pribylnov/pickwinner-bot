@@ -39,12 +39,13 @@ test("a maintenance-mode migration does not call the database", async () => {
   await moveChat(true, pool, 1, 2);
 });
 
-test("the command menu is the six russian commands", () => {
+test("the command menu lists the game commands", () => {
   assert.deepEqual(commandMenu, [
     { command: "pw", description: "Запустить розыгрыш" },
     { command: "pwreg", description: "Зарегистрироваться" },
     { command: "pwstats", description: "Топ за текущий год" },
     { command: "pwall", description: "Топ за всё время" },
+    { command: "pwold", description: "Статистика Sublime" },
     { command: "pwme", description: "Личная статистика" },
     { command: "pwrules", description: "Правила игры" },
   ]);

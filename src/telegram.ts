@@ -10,6 +10,7 @@ import {
   memberLeft,
   play,
   register,
+  sublimeStats,
   yearStats,
   type Actor,
 } from "./game.js";
@@ -22,6 +23,7 @@ export const commandMenu = [
   { command: "pwreg", description: "Зарегистрироваться" },
   { command: "pwstats", description: "Топ за текущий год" },
   { command: "pwall", description: "Топ за всё время" },
+  { command: "pwold", description: "Статистика Sublime" },
   { command: "pwme", description: "Личная статистика" },
   { command: "pwrules", description: "Правила игры" },
 ] as const;
@@ -62,7 +64,7 @@ export function createBot(token: string, deps: BotDeps): Bot {
   const handle = (event: RouteEvent, chatId: string) =>
     dispatch({ maintenance: deps.maintenance, event }, depsFor(chatId));
 
-  for (const command of ["start", "help", "pwreg", "pw", "pwstats", "pwall", "pwme", "pwrules"] as const) {
+  for (const command of ["start", "help", "pwreg", "pw", "pwstats", "pwall", "pwold", "pwme", "pwrules"] as const) {
     bot.command(command, async (ctx) => {
       await reply(ctx, async () => {
         if (!ctx.chat || !ctx.from) return null;
@@ -214,6 +216,7 @@ function routeDeps(deps: BotDeps, api: Api, chatId: string) {
       }),
     yearStats: (actor: Actor) => yearStats(deps.pool, actor, deps.now()),
     allTimeStats: (actor: Actor) => allTimeStats(deps.pool, actor, deps.now()),
+    sublimeStats: (actor: Actor) => sublimeStats(deps.pool, actor),
     me: (actor: Actor) => meStats(deps.pool, actor),
     memberLeft: (id: string, userId: string) => memberLeft(deps.pool, id, userId),
     memberJoined: (actor: Actor) => memberJoined(deps.pool, actor),

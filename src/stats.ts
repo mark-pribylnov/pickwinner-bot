@@ -1,20 +1,6 @@
 import { ru } from "./copy.js";
 import { plainName } from "./names.js";
 
-export function yearTotal(input: {
-  importedYear: number;
-  importedForYear: number | null;
-  currentYear: number;
-  picks: number;
-}): number {
-  const imported = input.importedForYear === input.currentYear ? input.importedYear : 0;
-  return imported + input.picks;
-}
-
-export function allTimeTotal(importedAllTime: number, score: number): number {
-  return importedAllTime + score;
-}
-
 export function formatBoard(
   header: string,
   rows: readonly { name: string; count: number }[],
@@ -42,6 +28,9 @@ export function meLine(
 
 export const yearHeader = "Топ-10 пидоров за текущий год:";
 export const allTimeHeader = "Топ-10 пидоров за все время:";
+export const sublimeHeader = "Топ-10 пидоров Sublime за все время:";
+export const sublimeNote =
+  "Это статистика старого бота Sublime. Эти числа не учитываются в статистике Pickwinner.";
 
 export function emptyBoard(players: readonly unknown[]): string | null {
   return players.length === 0 ? ru.noOneRegistered : null;
