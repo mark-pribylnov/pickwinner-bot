@@ -16,7 +16,7 @@ test("russian copy matches the spec", () => {
       "/pw — запустить розыгрыш",
       "/pwstats — топ за текущий год",
       "/pwall — топ за всё время",
-      "/pwold — статистика Sublime",
+      "/pwold — старый топ из Sublime Bot",
       "/pwme — личная статистика",
       "/pwrules — правила",
     ].join("\n"),

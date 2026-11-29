@@ -45,7 +45,7 @@ test("the command menu lists the game commands", () => {
     { command: "pwreg", description: "Зарегистрироваться" },
     { command: "pwstats", description: "Топ за текущий год" },
     { command: "pwall", description: "Топ за всё время" },
-    { command: "pwold", description: "Статистика Sublime" },
+    { command: "pwold", description: "Старый топ из Sublime Bot" },
     { command: "pwme", description: "Личная статистика" },
     { command: "pwrules", description: "Правила игры" },
   ]);
