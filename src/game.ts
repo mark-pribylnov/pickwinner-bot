@@ -1,30 +1,29 @@
 import type { Pool } from "pg";
-import { resultLine, ru } from "./copy.js";
+import { activePrizeLine, resultLine, ru } from "./copy.js";
 import { gameDate, gameYear } from "./dates.js";
 import {
-  countPicksByUser,
+  activatePrize,
+  activateTitle,
+  countWins,
+  ensureActivePrize,
+  getActivePrize,
   getPick,
   listPlayers,
+  listPrizes,
   type PlayerRow,
   registerPlayer,
   setRegistered,
-  tryRecordPick,
+  tryRecordWin,
   updateProfile,
 } from "./db.js";
+import { logFailure } from "./failure.js";
 import { reconcileRegistered, type MemberView } from "./members.js";
 import { plainName } from "./names.js";
 import { decidePlay } from "./play.js";
-import { textReply, type Reply } from "./reply.js";
+import { buttonLabel, prizeLink, titleIssue } from "./prize.js";
+import { keyboardReply, textReply, type Reply } from "./reply.js";
 import { buildSkit, scripts } from "./scripts.js";
-import {
-  allTimeHeader,
-  emptyBoard,
-  formatBoard,
-  meLine,
-  sublimeHeader,
-  sublimeNote,
-  yearHeader,
-} from "./stats.js";
+import { allTimeHeader, emptyBoard, formatBoard, meLine, sublimeHeader, sublimeNote, totalHeader, yearHeader } from "./stats.js";
 
 export type Actor = {
   chatId: string;
@@ -35,6 +34,7 @@ export type Actor = {
 
 export async function register(pool: Pool, actor: Actor): Promise<Reply> {
   const result = await registerPlayer(pool, actor);
+  await ensureActivePrize(pool, actor.chatId);
   return textReply(result === "already" ? ru.alreadyRegistered : ru.registered);
 }
 
@@ -50,13 +50,14 @@ export async function play(
 ): Promise<Reply> {
   await updateProfile(pool, actor);
   await reconcileRegistered(pool, actor.chatId, opts.lookup);
+  const prize = await ensureActivePrize(pool, actor.chatId);
   const players = await listPlayers(pool, actor.chatId);
   const sender = players.find((player) => player.userId === actor.userId);
   const registered = players
     .filter((player) => player.registered)
     .sort((left, right) => left.userId.localeCompare(right.userId));
   const date = gameDate(opts.now);
-  const existing = await getPick(pool, actor.chatId, date);
+  const existing = await getPick(pool, actor.chatId, prize.id, date);
   const decision = decidePlay({
     senderRegistered: sender?.registered === true,
     registeredUserIds: registered.map((player) => player.userId),
@@ -66,16 +67,16 @@ export async function play(
   if (!decision.ok) {
     if (decision.reason === "not_registered") return textReply(ru.registerBeforePlay);
     if (decision.reason === "need_another_player") return textReply(ru.needAnotherPlayer);
-    return textReply(resultLine(winnerName(players, existing?.userId ?? "")));
+    return textReply(resultLine(prize.title, winnerName(players, existing?.userId ?? "")));
   }
   const chosen = registered.find((player) => player.userId === decision.userId);
   if (!chosen) throw new Error("draw selected a player who is not registered");
-  const recorded = await tryRecordPick(pool, actor.chatId, date, chosen.userId);
+  const recorded = await tryRecordWin(pool, actor.chatId, prize.id, date, chosen.userId);
   if (recorded === "conflict") {
-    const winner = await getPick(pool, actor.chatId, date);
-    return textReply(resultLine(winnerName(players, winner?.userId ?? chosen.userId)));
+    const winner = await getPick(pool, actor.chatId, prize.id, date);
+    return textReply(resultLine(prize.title, winnerName(players, winner?.userId ?? chosen.userId)));
   }
-  return buildSkit(opts.scriptIndex(scripts.length), chosen);
+  return buildSkit(opts.scriptIndex(scripts.length), chosen, prize.title);
 }
 
 function winnerName(players: readonly PlayerRow[], userId: string): string {
@@ -84,18 +85,36 @@ function winnerName(players: readonly PlayerRow[], userId: string): string {
 }
 
 export async function yearStats(pool: Pool, actor: Actor, now: Date): Promise<Reply> {
-  return board(pool, actor, now, "year");
+  const board = await openBoard(pool, actor);
+  if (!board.ok) return textReply(board.text);
+  const counts = await countWins(pool, actor.chatId, { prizeId: board.prize.id, year: gameYear(now) });
+  return textReply(renderBoard(yearHeader(board.prize.title), board, counts));
 }
 
-export async function allTimeStats(pool: Pool, actor: Actor, now: Date): Promise<Reply> {
-  return board(pool, actor, now, "all");
+export async function allTimeStats(pool: Pool, actor: Actor): Promise<Reply> {
+  const board = await openBoard(pool, actor);
+  if (!board.ok) return textReply(board.text);
+  const counts = await countWins(pool, actor.chatId, { prizeId: board.prize.id });
+  return textReply(renderBoard(allTimeHeader(board.prize.title), board, counts));
+}
+
+export async function totalStats(pool: Pool, actor: Actor): Promise<Reply> {
+  const board = await openBoard(pool, actor);
+  if (!board.ok) return textReply(board.text);
+  const counts = await countWins(pool, actor.chatId);
+  return textReply(renderBoard(totalHeader, board, counts));
 }
 
 export async function meStats(pool: Pool, actor: Actor): Promise<Reply> {
   await updateProfile(pool, actor);
+  const prize = await ensureActivePrize(pool, actor.chatId);
   const players = await listPlayers(pool, actor.chatId);
   const self = players.find((player) => player.userId === actor.userId);
-  return textReply(meLine(self ?? actor, self?.score ?? 0));
+  const prizeCounts = await countWins(pool, actor.chatId, { prizeId: prize.id });
+  const totalCounts = await countWins(pool, actor.chatId);
+  return textReply(
+    meLine(self ?? actor, prize.title, prizeCounts.get(actor.userId) ?? 0, totalCounts.get(actor.userId) ?? 0),
+  );
 }
 
 export async function sublimeStats(pool: Pool, actor: Actor): Promise<Reply> {
@@ -111,20 +130,78 @@ export async function sublimeStats(pool: Pool, actor: Actor): Promise<Reply> {
   return textReply(`${formatBoard(sublimeHeader, rows, participants)}\n\n${sublimeNote}`);
 }
 
-async function board(pool: Pool, actor: Actor, now: Date, which: "year" | "all"): Promise<Reply> {
+function renderBoard(
+  header: string,
+  board: { players: PlayerRow[]; participants: number },
+  counts: Map<string, number>,
+): string {
+  const rows = board.players.map((player) => ({
+    name: plainName(player),
+    count: counts.get(player.userId) ?? 0,
+  }));
+  return formatBoard(header, rows, board.participants);
+}
+
+async function openBoard(
+  pool: Pool,
+  actor: Actor,
+): Promise<
+  | { ok: false; text: string }
+  | { ok: true; prize: { id: string; title: string }; players: PlayerRow[]; participants: number }
+> {
   await updateProfile(pool, actor);
+  await ensureActivePrize(pool, actor.chatId);
   const players = await listPlayers(pool, actor.chatId);
   const empty = emptyBoard(players);
-  if (empty) return textReply(empty);
-  const picks =
-    which === "year" ? await countPicksByUser(pool, actor.chatId, gameYear(now)) : new Map<string, number>();
-  const rows = players.map((player) => ({
-    name: plainName(player),
-    count: which === "year" ? (picks.get(player.userId) ?? 0) : player.score,
-  }));
+  if (empty) return { ok: false, text: empty };
+  const prize = await getActivePrize(pool, actor.chatId);
+  if (!prize) throw new Error("active prize is missing");
   const participants = players.filter((player) => player.registered).length;
-  const header = which === "year" ? yearHeader : allTimeHeader;
-  return textReply(formatBoard(header, rows, participants));
+  return { ok: true, prize, players, participants };
+}
+
+export async function prizeCommand(pool: Pool, actor: Actor, raw: string, botUsername: string): Promise<Reply> {
+  await updateProfile(pool, actor);
+  if (!(await isRegistered(pool, actor))) return textReply(ru.registerBeforePlay);
+  if (titleIssue(raw) === "empty") return showPrizes(pool, actor, botUsername);
+  if (titleIssue(raw) === "too_long") return textReply(ru.prizeTooLong);
+  const saved = await activateTitle(pool, actor.chatId, raw);
+  if (!saved.ok) return textReply(ru.prizeTooLong);
+  return textReply(activePrizeLine(saved.title));
+}
+
+export async function choosePrize(
+  pool: Pool,
+  actor: Actor,
+  prizeId: string,
+): Promise<{ toast: string | null; post: Reply | null }> {
+  if (!(await isRegistered(pool, actor))) return { toast: ru.registerBeforePlay, post: null };
+  const result = await activatePrize(pool, actor.chatId, prizeId);
+  if (result.status === "missing") {
+    logFailure({
+      action: "prize-callback",
+      chatId: actor.chatId,
+      userId: actor.userId,
+      error: new Error(`prize unavailable ${prizeId}`),
+    });
+    return { toast: ru.prizeUnavailable, post: null };
+  }
+  if (result.status === "same") return { toast: ru.alreadySelected, post: null };
+  return { toast: null, post: textReply(activePrizeLine(result.title)) };
+}
+
+async function showPrizes(pool: Pool, actor: Actor, botUsername: string): Promise<Reply> {
+  const prize = await ensureActivePrize(pool, actor.chatId);
+  const recent = (await listPrizes(pool, actor.chatId)).slice(0, 8);
+  return keyboardReply(activePrizeLine(prize.title), [
+    ...recent.map((item) => [{ text: buttonLabel(item.title), callbackData: `prize:${item.id}` }]),
+    [{ text: ru.findOrCreate, url: prizeLink(botUsername, actor.chatId) }],
+  ]);
+}
+
+async function isRegistered(pool: Pool, actor: Actor): Promise<boolean> {
+  const players = await listPlayers(pool, actor.chatId);
+  return players.some((player) => player.userId === actor.userId && player.registered);
 }
 
 export async function memberLeft(pool: Pool, chatId: string, userId: string): Promise<void> {

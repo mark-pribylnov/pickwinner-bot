@@ -3,10 +3,10 @@ import test from "node:test";
 import { deliver } from "../src/deliver.js";
 import { buildSkit } from "../src/scripts.js";
 import { maintenanceMessage } from "../src/copy.js";
-import { skitPauseMs, textReply } from "../src/reply.js";
+import { keyboardReply, skitPauseMs, textReply } from "../src/reply.js";
 
 test("a skit sends four messages and waits between them", async () => {
-  const skit = buildSkit(0, { username: "alex", firstName: "Alex", userId: "7" });
+  const skit = buildSkit(0, { username: "alex", firstName: "Alex", userId: "7" }, "Пидор дня");
   const sent: { text: string; extra?: unknown }[] = [];
   const waits: number[] = [];
   await deliver(
@@ -36,7 +36,7 @@ test("a skit sends four messages and waits between them", async () => {
 });
 
 test("a skit without a Telegram id reveals as plain text", async () => {
-  const skit = buildSkit(0, { username: "", firstName: "Alex", userId: "not-a-number" });
+  const skit = buildSkit(0, { username: "", firstName: "Alex", userId: "not-a-number" }, "Пидор дня");
   const extras: unknown[] = [];
   await deliver(
     skit,
@@ -75,6 +75,26 @@ test("plain text has no entities", async () => {
     async () => {},
   );
   assert.equal(extra, undefined);
+});
+
+test("a prize menu sends a link button", async () => {
+  let extra: unknown;
+  await deliver(
+    keyboardReply("Активный приз: Пидор дня", [
+      [{ text: "Найти или создать", url: "https://t.me/bot/prize?startapp=YQ" }],
+    ]),
+    async (_text, given) => {
+      extra = given;
+    },
+    async () => {},
+  );
+  assert.deepEqual(extra, {
+    reply_markup: {
+      inline_keyboard: [[{ text: "Найти или создать", url: "https://t.me/bot/prize?startapp=YQ" }]],
+    },
+  });
+  assert.equal(JSON.stringify(extra).includes("web_app"), false);
+  assert.equal(JSON.stringify(extra).includes("mode=compact"), false);
 });
 
 test("no reply sends nothing", async () => {

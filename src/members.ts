@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
 import { listPlayers, setRegistered, updateProfile } from "./db.js";
+import { logFailure } from "./failure.js";
 
 export type MemberView = {
   state: "in" | "out" | "unknown";
@@ -18,7 +19,8 @@ export async function reconcileRegistered(
     let view: MemberView;
     try {
       view = await lookup(player.userId);
-    } catch {
+    } catch (error) {
+      logFailure({ action: "membership", chatId, userId: player.userId, error });
       continue;
     }
     if (view.state === "out") {

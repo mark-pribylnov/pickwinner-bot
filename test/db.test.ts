@@ -3,17 +3,21 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import type { Pool } from "pg";
 import {
+  activateTitle,
   closePool,
-  countPicksByUser,
+  countWins,
   createPool,
+  ensureActivePrize,
+  getActivePrize,
   getPick,
   importTotals,
   listPlayers,
+  listPrizes,
   migrate,
   migrateChat,
   registerPlayer,
   setRegistered,
-  tryRecordPick,
+  tryRecordWin,
   updateProfile,
 } from "../src/db.js";
 import { testDatabaseUrl } from "./postgres.js";
@@ -98,30 +102,33 @@ test("updateProfile does not insert a missing player", async () => {
   assert.deepEqual(await listPlayers(pool, chatId), []);
 });
 
-test("a pick is stored once per UTC date and increments the score once", async () => {
+test("a win is stored once per prize per date and does not change the score", async () => {
   const chatId = randomUUID();
   await registerPlayer(pool, { chatId, userId: "1", username: "alex", firstName: "Alex" });
-  assert.equal(await tryRecordPick(pool, chatId, "2026-11-24", "1"), "recorded");
-  assert.deepEqual(await getPick(pool, chatId, "2026-11-24"), { userId: "1" });
-  assert.equal((await listPlayers(pool, chatId))[0]?.score, 1);
-
-  assert.equal(await tryRecordPick(pool, chatId, "2026-11-24", "1"), "conflict");
-  assert.equal((await listPlayers(pool, chatId))[0]?.score, 1);
-
-  assert.equal(await tryRecordPick(pool, chatId, "2026-11-25", "1"), "recorded");
-  assert.equal((await listPlayers(pool, chatId))[0]?.score, 2);
+  const first = (await ensureActivePrize(pool, chatId)).id;
+  const second = await activateTitle(pool, chatId, "Кот");
+  if (!second.ok) throw new Error("prize was not created");
+  assert.equal(await tryRecordWin(pool, chatId, first, "2026-11-24", "1"), "recorded");
+  assert.deepEqual(await getPick(pool, chatId, first, "2026-11-24"), { userId: "1" });
+  assert.equal(await tryRecordWin(pool, chatId, second.id, "2026-11-24", "1"), "recorded");
+  assert.equal(await tryRecordWin(pool, chatId, first, "2026-11-24", "1"), "conflict");
+  assert.equal((await listPlayers(pool, chatId))[0]?.score, 0);
+  const wins = await countWins(pool, chatId);
+  assert.equal(wins.get("1"), 2);
 });
 
-test("two simultaneous picks produce one score", async () => {
+test("two simultaneous wins for one prize produce one row", async () => {
   const chatId = randomUUID();
   await registerPlayer(pool, { chatId, userId: "1", username: "alex", firstName: "Alex" });
+  const prize = (await ensureActivePrize(pool, chatId)).id;
   const results = await Promise.all([
-    tryRecordPick(pool, chatId, "2026-11-24", "1"),
-    tryRecordPick(pool, chatId, "2026-11-24", "1"),
+    tryRecordWin(pool, chatId, prize, "2026-11-24", "1"),
+    tryRecordWin(pool, chatId, prize, "2026-11-24", "1"),
   ]);
   results.sort();
   assert.deepEqual(results, ["conflict", "recorded"]);
-  assert.equal((await listPlayers(pool, chatId))[0]?.score, 1);
+  assert.equal((await listPlayers(pool, chatId))[0]?.score, 0);
+  assert.equal((await countWins(pool, chatId, { prizeId: prize })).get("1"), 1);
 });
 
 test("a supergroup upgrade keeps scores and the day's pick", async () => {
@@ -131,10 +138,10 @@ test("a supergroup upgrade keeps scores and the day's pick", async () => {
   await registerPlayer(pool, { chatId: fromChat, userId: "2", username: "sam", firstName: "Sam" });
   await registerPlayer(pool, { chatId: toChat, userId: "1", username: "", firstName: "Alex" });
   await pool.query("UPDATE players SET score = 4 WHERE chat_id = $1 AND user_id = '1'", [fromChat]);
-  await pool.query(
-    "INSERT INTO picks (chat_id, utc_date, user_id) VALUES ($1, '2026-11-24', '1'), ($2, '2026-11-24', '1')",
-    [fromChat, toChat],
-  );
+  const fromPrize = (await ensureActivePrize(pool, fromChat)).id;
+  const toPrize = (await ensureActivePrize(pool, toChat)).id;
+  assert.equal(await tryRecordWin(pool, fromChat, fromPrize, "2026-11-24", "1"), "recorded");
+  assert.equal(await tryRecordWin(pool, toChat, toPrize, "2026-11-24", "1"), "recorded");
 
   await migrateChat(pool, fromChat, toChat);
 
@@ -145,8 +152,12 @@ test("a supergroup upgrade keeps scores and the day's pick", async () => {
   assert.equal(moved.get("1")?.username, "alex");
   assert.equal(moved.get("1")?.registered, true);
   assert.equal(moved.get("2")?.username, "sam");
-  assert.deepEqual(await getPick(pool, toChat, "2026-11-24"), { userId: "1" });
-  assert.equal(await getPick(pool, fromChat, "2026-11-24"), null);
+  const active = await getActivePrize(pool, toChat);
+  if (!active) throw new Error("missing prize");
+  assert.deepEqual(await getPick(pool, toChat, active.id, "2026-11-24"), { userId: "1" });
+  const left = await pool.query(`SELECT COUNT(*)::int AS n FROM picks WHERE chat_id = $1`, [fromChat]);
+  assert.equal(left.rows[0]?.n, 0);
+  assert.deepEqual(await listPrizes(pool, fromChat), []);
 });
 
 test("groups do not share picks or scores", async () => {
@@ -154,10 +165,13 @@ test("groups do not share picks or scores", async () => {
   const second = randomUUID();
   await registerPlayer(pool, { chatId: first, userId: "1", username: "alex", firstName: "Alex" });
   await registerPlayer(pool, { chatId: second, userId: "1", username: "alex", firstName: "Alex" });
-  await tryRecordPick(pool, first, "2026-11-24", "1");
-  assert.equal(await getPick(pool, second, "2026-11-24"), null);
+  const prize = (await ensureActivePrize(pool, first)).id;
+  await tryRecordWin(pool, first, prize, "2026-11-24", "1");
+  const other = (await ensureActivePrize(pool, second)).id;
+  assert.equal(await getPick(pool, second, other, "2026-11-24"), null);
   assert.equal((await listPlayers(pool, second))[0]?.score, 0);
-  assert.equal((await listPlayers(pool, first))[0]?.score, 1);
+  assert.equal((await listPlayers(pool, first))[0]?.score, 0);
+  assert.deepEqual(await getPick(pool, first, prize, "2026-11-24"), { userId: "1" });
 });
 
 test("import writes totals once and does not reset score", async () => {
@@ -193,9 +207,10 @@ test("pick counts group by user for one year prefix", async () => {
   const chatId = randomUUID();
   await registerPlayer(pool, { chatId, userId: "1", username: "a", firstName: "A" });
   await registerPlayer(pool, { chatId, userId: "2", username: "b", firstName: "B" });
-  await tryRecordPick(pool, chatId, "2026-11-24", "1");
-  await tryRecordPick(pool, chatId, "2027-01-02", "2");
-  const year = await countPicksByUser(pool, chatId, 2026);
+  const prize = (await ensureActivePrize(pool, chatId)).id;
+  await tryRecordWin(pool, chatId, prize, "2026-11-24", "1");
+  await tryRecordWin(pool, chatId, prize, "2027-01-02", "2");
+  const year = await countWins(pool, chatId, { year: 2026 });
   assert.equal(year.get("1"), 1);
   assert.equal(year.get("2"), undefined);
 });
@@ -246,4 +261,66 @@ test("a chat upgrade keeps the greater imported all-time total", async () => {
   const moved = new Map((await listPlayers(pool, toChat)).map((player) => [player.userId, player]));
   assert.equal(moved.get("1")?.importedAllTime, 146);
   assert.equal(moved.get("2")?.importedAllTime, 50);
+});
+
+test("existing wins migrate onto Пидор дня", async () => {
+  const wins = randomUUID();
+  const playersOnly = randomUUID();
+  try {
+    await pool.query(`ALTER TABLE picks DROP CONSTRAINT IF EXISTS picks_prize_fkey`);
+    await pool.query(`ALTER TABLE picks DROP CONSTRAINT IF EXISTS picks_pkey`);
+    await pool.query(`ALTER TABLE picks ALTER COLUMN prize_id DROP NOT NULL`);
+    await pool.query(
+      `INSERT INTO players (chat_id, user_id, username, first_name) VALUES ($1, '1', 'alex', 'Alex')`,
+      [playersOnly],
+    );
+    await pool.query(
+      `INSERT INTO picks (chat_id, utc_date, user_id, prize_id)
+       VALUES ($1, '2026-01-01', '1', NULL), ($1, '2026-01-02', '1', NULL)`,
+      [wins],
+    );
+    await migrate(pool);
+    const prize = await getActivePrize(pool, wins);
+    assert.equal(prize?.title, "Пидор дня");
+    if (!prize) throw new Error("missing prize");
+    assert.equal((await countWins(pool, wins, { prizeId: prize.id })).get("1"), 2);
+    assert.equal((await getActivePrize(pool, playersOnly))?.title, "Пидор дня");
+    assert.equal((await countWins(pool, playersOnly)).size, 0);
+  } finally {
+    await migrate(pool);
+  }
+});
+
+test("a group id change moves prizes and wins with the players", async () => {
+  const fromChat = randomUUID();
+  const toChat = randomUUID();
+  await registerPlayer(pool, { chatId: fromChat, userId: "1", username: "alex", firstName: "Alex" });
+  await registerPlayer(pool, { chatId: fromChat, userId: "2", username: "sam", firstName: "Sam" });
+  const day = await ensureActivePrize(pool, fromChat);
+  const extra = await activateTitle(pool, fromChat, "Кот");
+  if (!extra.ok) throw new Error("prize was not created");
+  await tryRecordWin(pool, fromChat, day.id, "2026-11-24", "1");
+  await tryRecordWin(pool, fromChat, extra.id, "2026-11-24", "2");
+
+  await migrateChat(pool, fromChat, toChat);
+
+  assert.deepEqual(await listPrizes(pool, fromChat), []);
+  assert.deepEqual((await listPrizes(pool, toChat)).map((prize) => prize.title).sort(), ["Кот", "Пидор дня"]);
+  assert.equal((await getActivePrize(pool, toChat))?.id, extra.id);
+  assert.equal((await getPick(pool, toChat, day.id, "2026-11-24"))?.userId, "1");
+  assert.equal((await getPick(pool, toChat, extra.id, "2026-11-24"))?.userId, "2");
+  assert.equal((await listPlayers(pool, toChat)).length, 2);
+  assert.deepEqual(await listPlayers(pool, fromChat), []);
+});
+
+test("two creates of the same match key leave one active prize", async () => {
+  const chatId = randomUUID();
+  const [left, right] = await Promise.all([
+    activateTitle(pool, chatId, "  Prize   1 "),
+    activateTitle(pool, chatId, "prize 1"),
+  ]);
+  if (!left.ok || !right.ok) throw new Error("create failed");
+  assert.equal(left.id, right.id);
+  assert.equal((await listPrizes(pool, chatId)).length, 1);
+  assert.equal((await getActivePrize(pool, chatId))?.id, left.id);
 });

@@ -18,7 +18,19 @@ export type SpoilerReply = {
   length: number;
 };
 
-export type Reply = TextReply | SkitReply | SpoilerReply;
+export type ReplyButton = { text: string; callbackData: string } | { text: string; url: string };
+
+export type KeyboardReply = {
+  kind: "keyboard";
+  text: string;
+  rows: ReplyButton[][];
+};
+
+export type Reply = TextReply | SkitReply | SpoilerReply | KeyboardReply;
+
+export function keyboardReply(text: string, rows: ReplyButton[][]): KeyboardReply {
+  return { kind: "keyboard", text, rows };
+}
 
 export const skitPauseMs = 2000;
 

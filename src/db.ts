@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import pg from "pg";
+import { DEFAULT_TITLE, displayTitle, matchKey, titleIssue } from "./prize.js";
 
 export type PlayerRow = {
   chatId: string;
@@ -55,6 +57,15 @@ export async function closePool(pool: pg.Pool): Promise<void> {
   await pool.end();
 }
 
+const defaultKey = matchKey(DEFAULT_TITLE);
+
+export type PrizeRow = {
+  id: string;
+  chatId: string;
+  title: string;
+  matchKey: string;
+};
+
 export async function migrate(pool: pg.Pool): Promise<void> {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS players (
@@ -71,16 +82,103 @@ export async function migrate(pool: pg.Pool): Promise<void> {
     )
   `);
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS prizes (
+      id text PRIMARY KEY,
+      chat_id text NOT NULL,
+      title text NOT NULL,
+      match_key text NOT NULL,
+      last_used_at timestamptz NOT NULL DEFAULT now(),
+      UNIQUE (chat_id, match_key)
+    )
+  `);
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS picks (
       chat_id text NOT NULL,
+      prize_id text NOT NULL,
       utc_date text NOT NULL,
       user_id text NOT NULL,
-      PRIMARY KEY (chat_id, utc_date)
+      PRIMARY KEY (chat_id, prize_id, utc_date)
+    )
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS active_prizes (
+      chat_id text PRIMARY KEY,
+      prize_id text NOT NULL REFERENCES prizes (id)
     )
   `);
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS imported_all_time integer NOT NULL DEFAULT 0`);
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS imported_year integer NOT NULL DEFAULT 0`);
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS imported_for_year integer`);
+  await pool.query(`ALTER TABLE picks ADD COLUMN IF NOT EXISTS prize_id text`);
+  await pool.query(
+    `INSERT INTO prizes (id, chat_id, title, match_key)
+     SELECT gen_random_uuid()::text, chats.chat_id, $1, $2
+     FROM (
+       SELECT chat_id FROM players
+       UNION
+       SELECT chat_id FROM picks
+     ) AS chats
+     ON CONFLICT (chat_id, match_key) DO NOTHING`,
+    [DEFAULT_TITLE, defaultKey],
+  );
+  await pool.query(
+    `UPDATE picks
+     SET prize_id = prizes.id
+     FROM prizes
+     WHERE picks.prize_id IS NULL
+       AND prizes.chat_id = picks.chat_id
+       AND prizes.match_key = $1`,
+    [defaultKey],
+  );
+  await pool.query(
+    `INSERT INTO active_prizes (chat_id, prize_id)
+     SELECT chat_id, id FROM prizes WHERE match_key = $1
+     ON CONFLICT (chat_id) DO NOTHING`,
+    [defaultKey],
+  );
+  const missing = await pool.query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM picks WHERE prize_id IS NULL`);
+  if ((missing.rows[0]?.n ?? 0) > 0) {
+    throw new Error(`picks without a prize: ${missing.rows[0]?.n}`);
+  }
+  const nullable = await pool.query<{ is_nullable: string }>(
+    `SELECT is_nullable FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = 'picks' AND column_name = 'prize_id'`,
+  );
+  if (nullable.rows[0]?.is_nullable === "YES") {
+    await pool.query(`ALTER TABLE picks ALTER COLUMN prize_id SET NOT NULL`);
+  }
+  const key = await primaryKeyColumns(pool, "picks");
+  const wanted = ["chat_id", "prize_id", "utc_date"];
+  const current = key.length === wanted.length && key.every((column, index) => column === wanted[index]);
+  if (!current) {
+    const name = await pool.query<{ conname: string }>(
+      `SELECT conname FROM pg_constraint WHERE conrelid = 'picks'::regclass AND contype = 'p'`,
+    );
+    const constraint = name.rows[0]?.conname;
+    if (constraint) {
+      if (!/^[a-z0-9_]+$/.test(constraint)) throw new Error(`unexpected picks primary key name: ${constraint}`);
+      await pool.query(`ALTER TABLE picks DROP CONSTRAINT ${constraint}`);
+    }
+    await pool.query(`ALTER TABLE picks ADD PRIMARY KEY (chat_id, prize_id, utc_date)`);
+  }
+  const foreign = await pool.query(`SELECT 1 FROM pg_constraint WHERE conname = 'picks_prize_fkey'`);
+  if ((foreign.rowCount ?? 0) === 0) {
+    await pool.query(
+      `ALTER TABLE picks ADD CONSTRAINT picks_prize_fkey FOREIGN KEY (prize_id) REFERENCES prizes (id)`,
+    );
+  }
+}
+
+async function primaryKeyColumns(pool: pg.Pool, table: string): Promise<string[]> {
+  const result = await pool.query<{ attname: string }>(
+    `SELECT a.attname
+     FROM pg_index i
+     JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey)
+     WHERE i.indrelid = $1::regclass AND i.indisprimary
+     ORDER BY array_position(i.indkey, a.attnum)`,
+    [table],
+  );
+  return result.rows.map((row) => row.attname);
 }
 
 export async function registerPlayer(
@@ -198,17 +296,19 @@ export async function importTotals(pool: pg.Pool, history: HistoryImport): Promi
   }
 }
 
-export async function countPicksByUser(
+export async function countWins(
   pool: pg.Pool,
   chatId: string,
-  year: number,
+  filter: { prizeId?: string; year?: number } = {},
 ): Promise<Map<string, number>> {
   const result = await pool.query<{ user_id: string; picks: number }>(
     `SELECT user_id, COUNT(*)::int AS picks
      FROM picks
-     WHERE chat_id = $1 AND utc_date LIKE $2
+     WHERE chat_id = $1
+       AND ($2::text IS NULL OR prize_id = $2)
+       AND ($3::text IS NULL OR utc_date LIKE $3)
      GROUP BY user_id`,
-    [chatId, `${year}-%`],
+    [chatId, filter.prizeId ?? null, filter.year === undefined ? null : `${filter.year}-%`],
   );
   return new Map(result.rows.map((row) => [row.user_id, Number(row.picks)]));
 }
@@ -216,11 +316,12 @@ export async function countPicksByUser(
 export async function getPick(
   pool: pg.Pool,
   chatId: string,
+  prizeId: string,
   utcDate: string,
 ): Promise<{ userId: string } | null> {
   const result = await pool.query<{ user_id: string }>(
-    `SELECT user_id FROM picks WHERE chat_id = $1 AND utc_date = $2`,
-    [chatId, utcDate],
+    `SELECT user_id FROM picks WHERE chat_id = $1 AND prize_id = $2 AND utc_date = $3`,
+    [chatId, prizeId, utcDate],
   );
   const row = result.rows[0];
   return row ? { userId: row.user_id } : null;
@@ -258,15 +359,39 @@ export async function migrateChat(pool: pg.Pool, fromChatId: string, toChatId: s
       [fromChatId, toChatId],
     );
     await client.query(`UPDATE players SET chat_id = $2 WHERE chat_id = $1`, [fromChatId, toChatId]);
+    const sourcePrizes = await client.query<{ id: string; match_key: string }>(
+      `SELECT id, match_key FROM prizes WHERE chat_id = $1`,
+      [fromChatId],
+    );
+    const destPrizes = await client.query<{ id: string; match_key: string }>(
+      `SELECT id, match_key FROM prizes WHERE chat_id = $1`,
+      [toChatId],
+    );
+    const destByKey = new Map(destPrizes.rows.map((row) => [row.match_key, row.id]));
+    for (const prize of sourcePrizes.rows) {
+      const destId = destByKey.get(prize.match_key);
+      if (!destId) continue;
+      await client.query(`UPDATE picks SET prize_id = $2 WHERE prize_id = $1`, [prize.id, destId]);
+      await client.query(`UPDATE active_prizes SET prize_id = $2 WHERE prize_id = $1`, [prize.id, destId]);
+      await client.query(`DELETE FROM prizes WHERE id = $1`, [prize.id]);
+    }
     await client.query(
       `DELETE FROM picks AS source
        USING picks AS destination
        WHERE source.chat_id = $1
          AND destination.chat_id = $2
+         AND source.prize_id = destination.prize_id
          AND source.utc_date = destination.utc_date`,
       [fromChatId, toChatId],
     );
     await client.query(`UPDATE picks SET chat_id = $2 WHERE chat_id = $1`, [fromChatId, toChatId]);
+    await client.query(`UPDATE prizes SET chat_id = $2 WHERE chat_id = $1`, [fromChatId, toChatId]);
+    const destActive = await client.query(`SELECT prize_id FROM active_prizes WHERE chat_id = $1`, [toChatId]);
+    if ((destActive.rowCount ?? 0) === 0) {
+      await client.query(`UPDATE active_prizes SET chat_id = $2 WHERE chat_id = $1`, [fromChatId, toChatId]);
+    } else {
+      await client.query(`DELETE FROM active_prizes WHERE chat_id = $1`, [fromChatId]);
+    }
     await client.query("COMMIT");
   } catch (error) {
     try {
@@ -280,38 +405,186 @@ export async function migrateChat(pool: pg.Pool, fromChatId: string, toChatId: s
   }
 }
 
-export async function tryRecordPick(
+export async function tryRecordWin(
   pool: pg.Pool,
   chatId: string,
+  prizeId: string,
   utcDate: string,
   userId: string,
 ): Promise<"recorded" | "conflict"> {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    const prize = await client.query(`SELECT 1 FROM prizes WHERE id = $1 AND chat_id = $2`, [prizeId, chatId]);
+    if ((prize.rowCount ?? 0) !== 1) {
+      await client.query("ROLLBACK");
+      throw new Error("pick target prize is not in this group");
+    }
     const inserted = await client.query(
-      `INSERT INTO picks (chat_id, utc_date, user_id)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (chat_id, utc_date) DO NOTHING
+      `INSERT INTO picks (chat_id, prize_id, utc_date, user_id)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (chat_id, prize_id, utc_date) DO NOTHING
        RETURNING user_id`,
-      [chatId, utcDate, userId],
+      [chatId, prizeId, utcDate, userId],
     );
     if ((inserted.rowCount ?? 0) === 0) {
       await client.query("ROLLBACK");
       return "conflict";
     }
-    const updated = await client.query(
-      `UPDATE players
-       SET score = score + 1
-       WHERE chat_id = $1 AND user_id = $2 AND registered = true`,
+    const player = await client.query(
+      `SELECT 1 FROM players WHERE chat_id = $1 AND user_id = $2 AND registered = true`,
       [chatId, userId],
     );
-    if ((updated.rowCount ?? 0) !== 1) {
+    if ((player.rowCount ?? 0) !== 1) {
       await client.query("ROLLBACK");
       throw new Error("pick target is not a registered player");
     }
+    await client.query(`UPDATE prizes SET last_used_at = now() WHERE id = $1`, [prizeId]);
     await client.query("COMMIT");
     return "recorded";
+  } catch (error) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // The transaction is already closed.
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+function prizeFrom(row: { id: string; chat_id: string; title: string; match_key: string }): PrizeRow {
+  return { id: row.id, chatId: row.chat_id, title: row.title, matchKey: row.match_key };
+}
+
+export async function listPrizes(pool: pg.Pool, chatId: string): Promise<PrizeRow[]> {
+  const result = await pool.query<{ id: string; chat_id: string; title: string; match_key: string }>(
+    `SELECT id, chat_id, title, match_key
+     FROM prizes
+     WHERE chat_id = $1
+     ORDER BY last_used_at DESC, title ASC`,
+    [chatId],
+  );
+  return result.rows.map(prizeFrom);
+}
+
+export async function getActivePrize(pool: pg.Pool, chatId: string): Promise<PrizeRow | null> {
+  const result = await pool.query<{ id: string; chat_id: string; title: string; match_key: string }>(
+    `SELECT prizes.id, prizes.chat_id, prizes.title, prizes.match_key
+     FROM active_prizes
+     JOIN prizes ON prizes.id = active_prizes.prize_id AND prizes.chat_id = active_prizes.chat_id
+     WHERE active_prizes.chat_id = $1`,
+    [chatId],
+  );
+  const row = result.rows[0];
+  return row ? prizeFrom(row) : null;
+}
+
+export async function ensureActivePrize(pool: pg.Pool, chatId: string): Promise<PrizeRow> {
+  return withTransaction(pool, async (client) => {
+    await client.query(
+      `INSERT INTO prizes (id, chat_id, title, match_key)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (chat_id, match_key) DO NOTHING`,
+      [randomUUID(), chatId, DEFAULT_TITLE, defaultKey],
+    );
+    const active = await client.query<{ prize_id: string }>(
+      `SELECT prize_id FROM active_prizes WHERE chat_id = $1`,
+      [chatId],
+    );
+    const currentId = active.rows[0]?.prize_id;
+    const currentOk = currentId
+      ? ((await client.query(`SELECT 1 FROM prizes WHERE id = $1 AND chat_id = $2`, [currentId, chatId])).rowCount ?? 0) === 1
+      : false;
+    let prizeId = currentOk ? currentId : undefined;
+    if (!prizeId) {
+      const fallback = await client.query<{ id: string }>(
+        `SELECT id FROM prizes WHERE chat_id = $1 AND match_key = $2`,
+        [chatId, defaultKey],
+      );
+      const id = fallback.rows[0]?.id;
+      if (!id) throw new Error("default prize is missing");
+      prizeId = id;
+      await client.query(
+        `INSERT INTO active_prizes (chat_id, prize_id) VALUES ($1, $2)
+         ON CONFLICT (chat_id) DO UPDATE SET prize_id = EXCLUDED.prize_id`,
+        [chatId, prizeId],
+      );
+      await client.query(`UPDATE prizes SET last_used_at = now() WHERE id = $1`, [prizeId]);
+    }
+    const row = await client.query<{ id: string; chat_id: string; title: string; match_key: string }>(
+      `SELECT id, chat_id, title, match_key FROM prizes WHERE id = $1`,
+      [prizeId],
+    );
+    const prize = row.rows[0];
+    if (!prize) throw new Error("active prize is missing");
+    return prizeFrom(prize);
+  });
+}
+
+export async function activateTitle(
+  pool: pg.Pool,
+  chatId: string,
+  raw: string,
+): Promise<{ ok: false; reason: "empty" | "too_long" } | { ok: true; id: string; title: string }> {
+  const issue = titleIssue(raw);
+  if (issue) return { ok: false, reason: issue };
+  const title = displayTitle(raw);
+  return withTransaction(pool, async (client) => {
+    const saved = await client.query<{ id: string; title: string }>(
+      `INSERT INTO prizes (id, chat_id, title, match_key)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (chat_id, match_key) DO UPDATE SET title = prizes.title
+       RETURNING id, title`,
+      [randomUUID(), chatId, title, matchKey(title)],
+    );
+    const row = saved.rows[0];
+    if (!row) throw new Error("activateTitle did not return a row");
+    await client.query(`UPDATE prizes SET last_used_at = now() WHERE id = $1`, [row.id]);
+    await client.query(
+      `INSERT INTO active_prizes (chat_id, prize_id) VALUES ($1, $2)
+       ON CONFLICT (chat_id) DO UPDATE SET prize_id = EXCLUDED.prize_id`,
+      [chatId, row.id],
+    );
+    return { ok: true, id: row.id, title: row.title };
+  });
+}
+
+export async function activatePrize(
+  pool: pg.Pool,
+  chatId: string,
+  prizeId: string,
+): Promise<{ status: "missing" } | { status: "same"; title: string } | { status: "active"; title: string }> {
+  return withTransaction(pool, async (client) => {
+    const found = await client.query<{ title: string }>(
+      `SELECT title FROM prizes WHERE id = $1 AND chat_id = $2`,
+      [prizeId, chatId],
+    );
+    const prize = found.rows[0];
+    if (!prize) return { status: "missing" };
+    const active = await client.query<{ prize_id: string }>(
+      `SELECT prize_id FROM active_prizes WHERE chat_id = $1`,
+      [chatId],
+    );
+    if (active.rows[0]?.prize_id === prizeId) return { status: "same", title: prize.title };
+    await client.query(`UPDATE prizes SET last_used_at = now() WHERE id = $1`, [prizeId]);
+    await client.query(
+      `INSERT INTO active_prizes (chat_id, prize_id) VALUES ($1, $2)
+       ON CONFLICT (chat_id) DO UPDATE SET prize_id = EXCLUDED.prize_id`,
+      [chatId, prizeId],
+    );
+    return { status: "active", title: prize.title };
+  });
+}
+
+async function withTransaction<T>(pool: pg.Pool, run: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const value = await run(client);
+    await client.query("COMMIT");
+    return value;
   } catch (error) {
     try {
       await client.query("ROLLBACK");

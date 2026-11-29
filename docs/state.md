@@ -2,21 +2,22 @@
 
 This file is the current picture of the app. Update it in the same change as any behavior change. The rule is in `AGENTS.md`.
 
-A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md` is what the first bot was built from. `2026-11-27-replace-sublime-design.md` is built. It replaced the English commands with the Russian draw. `docs/superpowers/plans/2026-11-27-replace-sublime.md` is the build log for that work. It still shows the old `/pidor` command names. Do not copy commands from it. The names in this file are the ones the bot uses.
+A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md` is what the first bot was built from. `2026-11-27-replace-sublime-design.md` is built. It replaced the English commands with the Russian draw. `docs/superpowers/plans/2026-11-27-replace-sublime.md` is the build log for that work. It still shows the old `/pidor` command names. Do not copy commands from it. The names in this file are the ones the bot uses. `2026-11-30-prizes-design.md` is built.
 
 ## Has
 
 - A Telegram group game on grammY and Postgres. Local `npm run dev` long-polls. Cloud Run receives commands at `/telegram`.
-- Russian commands `/pwreg`, `/pw`, `/pwstats`, `/pwall`, `/pwold`, `/pwme`, and `/pwrules`, plus `/start` and `/help`. The menu shows the seven game commands, in Russian. The `/pwold` menu line is `Старый топ из Sublime Bot`. `/help` lists `/pwold — старый топ из Sublime Bot`. All player-facing text is Russian.
+- Russian commands `/pwreg`, `/pw`, `/pwprize`, `/pwstats`, `/pwall`, `/pwtotal`, `/pwold`, `/pwme`, and `/pwrules`, plus `/start` and `/help`. The menu shows those nine game commands, in Russian. The `/pwold` menu line is `Старый топ из Sublime Bot`. All player-facing text is Russian.
 - The game day is a Moscow date (UTC+3). It rolls at midnight Moscow. `/pwrules` says so. A year is the Moscow year.
-- One winner per group per Moscow day. The draw is even among registered players, at least two, and the sender can win. The winner is saved before the reply.
-- The first `/pw` of the day sends a short skit, then a reveal with a mention of the winner. A later `/pw` that day sends one result line that names the winner and skips the skit.
-- A person registers once with `/pwreg` and stays registered until they leave. A second `/pwreg` while they are already registered answers `Эй, ты уже в игре!`. Leaving keeps the score and drops them from the draw. Joining again requires `/pwreg`. The score stays on the Telegram user id.
-- Four stat views. `/pwstats` is the top 10 for the current year. `/pwall` is the top 10 of all time. `/pwme` is the sender's own all-time count. Those three count only picks this bot recorded. `/pwold` is the top 10 of the imported Sublime all-time totals, and the message says those numbers are from the old Sublime bot and stay out of the Pickwinner stats. The top 10 lists people with a count above 0, leavers included, highest first, and ends with the number of registered players.
+- Each group has its own prizes. One is active. The default is «Пидор дня». `/pw` draws the active prize. `/pwprize` switches it or adds one the group names. Recent prizes are buttons. `Найти или создать` opens a full-height screen with one text field. Any registered player can switch or add. The chat does not list every prize.
+- One winner per prize per Moscow day. Another prize can still be drawn the same day. The draw is even among the same registered players, at least two, and the sender can win. The winner is saved before the reply. Two `/pw` commands at the same moment for the same prize produce one winner.
+- The first win of a prize on a day sends one of 20 skits, then `{title} — {name}` with a mention of the winner. A later `/pw` for that prize sends one result line and skips the skit. Every prize uses that same pool.
+- A person registers once with `/pwreg` and stays registered until they leave. A second `/pwreg` while they are already registered answers `Эй, ты уже в игре!`. Leaving drops them from the draw and keeps their wins. Joining again requires `/pwreg`. The wins stay on the Telegram user id. The same list is used for every prize.
+- `/pwstats` is the active prize's top 10 for the current year. `/pwall` is that prize's top 10 of all time. `/pwtotal` adds every prize and says so. `/pwme` shows the active prize and the combined total. Those four count only wins this bot recorded. `/pwold` is the top 10 of the imported Sublime all-time totals, and the message says those numbers stay out of the Pickwinner stats. The top 10 lists people with a count above 0, leavers included, highest first, and ends with the number of registered players.
 - Imported totals. `npm run import-history` reads `history.json` (see `history.example.json`) and stores each person's all-time and year count as numbers. `/pwold` shows the stored all-time number. A later import replaces those stored numbers. The stored year count stays unused.
 - A private chat or a channel gets `Эта игра только для групповых чатов.` for the group commands. `/pwrules`, `/start`, and `/help` still answer.
-- A failed command is written to the log and not sent to the chat.
-- `npm run dev` runs with `MAINTENANCE=1`. It long-polls with the token in `.env`, does not play, saves nothing, and answers every command with the maintenance line. The part after `Попробуйте позже` is a spoiler. While it runs, Cloud Run does not receive commands. Stopping it does not register the webhook again.
+- An unexpected failure sends one short cause to the chat, or to the prize screen. Telegram's own error text stays in the log, with the message and the stack. A request Cloud Run never runs has no chat line. It shows on the service `pickwinner`, tab **Logs**.
+- `npm run dev` runs with `MAINTENANCE=1`. It long-polls with the token in `.env`, does not play, saves nothing, and answers every command with the maintenance line. The prize screen saves nothing and shows that same text. The part after `Попробуйте позже` is a spoiler in the chat. While it runs, Cloud Run does not receive commands. Stopping it does not register the webhook again.
 - Group privacy stays enabled in BotFather (`/setprivacy` → **Enable**). The group member list shows **нет доступа к сообщениям**. The bot receives its own commands, replies to itself, mentions, and join/leave notices. It does not receive ordinary chat.
 
 ## Has not
@@ -32,4 +33,6 @@ A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md`
 
 ## Planned
 
-Nothing is planned.
+- Stats for a chosen interval: a week, a month, a year, a chosen month or year, and any from–to range. The win events in `docs/superpowers/specs/2026-11-30-prizes-design.md` are the data. The commands are not designed yet.
+- Who may delete a prize, granted by the group's main admin, and an app page that lists every prize and deletes junk titles. Named in that spec. Not designed yet.
+- A separate roster per prize. Named in that spec. Not designed yet.

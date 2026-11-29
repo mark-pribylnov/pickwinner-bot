@@ -60,7 +60,7 @@ test("the right secret reaches the bot and startup registers the webhook", async
   try {
     assert.deepEqual(setWebhook.mock.calls[0]?.arguments, [
       "https://pickwinner-abc.europe-west1.run.app/telegram",
-      { secret_token: "secret", allowed_updates: ["message", "my_chat_member"] },
+      { secret_token: "secret", allowed_updates: ["message", "callback_query", "my_chat_member"] },
     ]);
     const response = await fetch(`${origin(server)}/telegram`, {
       method: "POST",
@@ -69,6 +69,49 @@ test("the right secret reaches the bot and startup registers the webhook", async
     });
     assert.equal(response.status, 200);
     assert.equal(handleUpdate.mock.calls.length, 1);
+  } finally {
+    server.close();
+  }
+});
+
+test("the prize page is served beside the webhook", async () => {
+  const { bot } = fakeBot();
+  let queries = 0;
+  const server = await startWebhook(
+    bot,
+    { secret: "secret", port: 0, url: null },
+    {
+      pool: {
+        query: async () => {
+          queries += 1;
+          throw new Error("db");
+        },
+        connect: async () => {
+          queries += 1;
+          throw new Error("db");
+        },
+      } as never,
+      botToken: "123:abc",
+      databaseUrl: "postgres://localhost/db",
+      maintenance: true,
+      sendAnnouncement: async () => {
+        throw new Error("send");
+      },
+    },
+  );
+  try {
+    const page = await fetch(`${origin(server)}/prize`);
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /Прямо сейчас вносятся изменения/);
+    const post = await fetch(`${origin(server)}/prize`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    });
+    const body = (await post.json()) as { ok: boolean; message: string };
+    assert.equal(body.ok, false);
+    assert.match(body.message, /Прямо сейчас вносятся изменения/);
+    assert.equal(queries, 0);
   } finally {
     server.close();
   }

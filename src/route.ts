@@ -8,13 +8,15 @@ export type RouteDeps = {
   yearStats: (actor: Actor) => Promise<Reply>;
   allTimeStats: (actor: Actor) => Promise<Reply>;
   sublimeStats: (actor: Actor) => Promise<Reply>;
+  totalStats: (actor: Actor) => Promise<Reply>;
   me: (actor: Actor) => Promise<Reply>;
+  prize: (actor: Actor, argument: string) => Promise<Reply>;
   memberLeft: (chatId: string, userId: string) => Promise<void>;
   memberJoined: (actor: Actor) => Promise<void>;
 };
 
 export type RouteEvent =
-  | { kind: "command"; command: string; chatType: string; actor: Actor }
+  | { kind: "command"; command: string; chatType: string; actor: Actor; argument?: string }
   | { kind: "left"; chatType: string; chatId: string; userId: string }
   | { kind: "joined"; chatType: string; actor: Actor };
 
@@ -29,8 +31,10 @@ export async function route(event: RouteEvent, deps: RouteDeps): Promise<Reply |
     if (!isGroupChat(event.chatType)) return textReply(ru.addToGroup);
     if (event.command === "pwreg") return deps.register(event.actor);
     if (event.command === "pw") return deps.play(event.actor);
+    if (event.command === "pwprize") return deps.prize(event.actor, event.argument ?? "");
     if (event.command === "pwstats") return deps.yearStats(event.actor);
     if (event.command === "pwall") return deps.allTimeStats(event.actor);
+    if (event.command === "pwtotal") return deps.totalStats(event.actor);
     if (event.command === "pwold") return deps.sublimeStats(event.actor);
     if (event.command === "pwme") return deps.me(event.actor);
     return null;

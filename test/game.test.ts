@@ -2,8 +2,20 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import type { Pool } from "pg";
-import { closePool, createPool, getPick, listPlayers, migrate, tryRecordPick } from "../src/db.js";
-import { allTimeStats, meStats, memberJoined, memberLeft, play, register, sublimeStats, yearStats } from "../src/game.js";
+import { closePool, createPool, getActivePrize, getPick, listPlayers, listPrizes, migrate, tryRecordWin } from "../src/db.js";
+import {
+  allTimeStats,
+  choosePrize,
+  meStats,
+  memberJoined,
+  memberLeft,
+  play,
+  prizeCommand,
+  register,
+  sublimeStats,
+  totalStats,
+  yearStats,
+} from "../src/game.js";
 import { textReply } from "../src/reply.js";
 import type { MemberView } from "../src/members.js";
 import { testDatabaseUrl } from "./postgres.js";
@@ -25,6 +37,12 @@ const stay = (username: string, firstName: string): MemberView => ({
   firstName,
 });
 
+async function prizeId(chatId: string): Promise<string> {
+  const prize = await getActivePrize(pool, chatId);
+  if (!prize) throw new Error("missing prize");
+  return prize.id;
+}
+
 test("one registered player does not use up the day", async () => {
   const chatId = randomUUID();
   const alex = { chatId, userId: "1", username: "alex", firstName: "Alex" };
@@ -37,7 +55,7 @@ test("one registered player does not use up the day", async () => {
     lookup: async () => stay("alex", "Alex"),
   });
   assert.deepEqual(reply, textReply("Нужен ещё один игрок."));
-  assert.equal(await getPick(pool, chatId, "2026-11-24"), null);
+  assert.equal(await getPick(pool, chatId, await prizeId(chatId), "2026-11-24"), null);
 });
 
 test("an unregistered person cannot play", async () => {
@@ -55,7 +73,7 @@ test("an unregistered person cannot play", async () => {
     },
   );
   assert.deepEqual(reply, textReply("Сначала зарегистрируйтесь: /pwreg"));
-  assert.equal(await getPick(pool, chatId, "2026-11-24"), null);
+  assert.equal(await getPick(pool, chatId, await prizeId(chatId), "2026-11-24"), null);
 });
 
 test("the sender can win, and a second draw the same day names them", async () => {
@@ -76,11 +94,12 @@ test("the sender can win, and a second draw the same day names them", async () =
   const second = await play(pool, sam, { now, randomIndex: () => 0, scriptIndex: () => 3, lookup });
   assert.deepEqual(
     second,
-    textReply("Согласно моей информации, по результатам сегодняшнего розыгрыша пидор дня - alex!"),
+    textReply("Согласно моей информации, по результатам сегодняшнего розыгрыша «Пидор дня» — alex!"),
   );
   const players = new Map((await listPlayers(pool, chatId)).map((player) => [player.userId, player]));
-  assert.equal(players.get("1")?.score, 1);
+  assert.equal(players.get("1")?.score, 0);
   assert.equal(players.get("2")?.score, 0);
+  if (first.kind === "skit") assert.equal(first.reveal, "Пидор дня — @alex");
 });
 
 test("the game day turns over at Moscow midnight", async () => {
@@ -98,7 +117,7 @@ test("the game day turns over at Moscow midnight", async () => {
     lookup,
   });
   assert.equal(before.kind, "skit");
-  assert.equal((await getPick(pool, chatId, "2026-11-24"))?.userId, "1");
+  assert.equal((await getPick(pool, chatId, await prizeId(chatId), "2026-11-24"))?.userId, "1");
   const after = await play(pool, sam, {
     now: new Date("2026-11-24T21:00:00.000Z"),
     randomIndex: () => 1,
@@ -106,7 +125,7 @@ test("the game day turns over at Moscow midnight", async () => {
     lookup,
   });
   assert.equal(after.kind, "skit");
-  assert.equal((await getPick(pool, chatId, "2026-11-25"))?.userId, "2");
+  assert.equal((await getPick(pool, chatId, await prizeId(chatId), "2026-11-25"))?.userId, "2");
 });
 
 test("leaving keeps the score, and rejoining does not register", async () => {
@@ -148,10 +167,7 @@ test("regular stats count only this bot's picks", async () => {
      WHERE chat_id = $1 AND user_id = '1'`,
     [chatId],
   );
-  await pool.query(
-    `INSERT INTO picks (chat_id, utc_date, user_id) VALUES ($1, '2026-11-24', '1')`,
-    [chatId],
-  );
+  await tryRecordWin(pool, chatId, await prizeId(chatId), "2026-11-24", "1");
   const actor = { chatId, userId: "2", username: "davidovich_sales", firstName: "Vlad" };
   const during = await yearStats(pool, actor, new Date("2026-11-24T12:00:00.000Z"));
   const after = await yearStats(pool, actor, new Date("2026-12-31T21:00:00.000Z"));
@@ -168,7 +184,9 @@ test("regular stats count only this bot's picks", async () => {
     assert.match(all.text, /mark_pribylnov — 1 раз\(а\)/);
     assert.doesNotMatch(all.text, /146|147/);
   }
-  if (mine.kind === "text") assert.equal(mine.text, "@mark_pribylnov, ты был(а) пидором дня — 1 раз!");
+  if (mine.kind === "text") {
+    assert.equal(mine.text, "@mark_pribylnov, «Пидор дня» — 1 раз.\nПо всем призам вместе — 1 раз.");
+  }
 });
 
 test("sublime stats show the imported all-time total and stay separate", async () => {
@@ -210,20 +228,24 @@ test("a leaver stays on the board and an empty chat does not", async () => {
   const actor = { chatId, userId: "9", username: "nobody", firstName: "Nobody" };
   const empty = await meStats(pool, actor);
   assert.equal(empty.kind, "text");
-  if (empty.kind === "text") assert.equal(empty.text, "@nobody, ты был(а) пидором дня — 0 раз!");
+  if (empty.kind === "text") {
+    assert.equal(empty.text, "@nobody, «Пидор дня» — 0 раз.\nПо всем призам вместе — 0 раз.");
+  }
   const noRows = await yearStats(pool, actor, new Date("2026-11-24T12:00:00.000Z"));
   assert.equal(noRows.kind, "text");
   if (noRows.kind === "text") assert.equal(noRows.text, "Пока никто не зарегистрирован.");
 
   await register(pool, { chatId, userId: "2", username: "sam", firstName: "Sam" });
+  await tryRecordWin(pool, chatId, await prizeId(chatId), "2026-11-24", "2");
   await pool.query(
     "UPDATE players SET score = 4, registered = false WHERE chat_id = $1 AND user_id = '2'",
     [chatId],
   );
-  const board = await allTimeStats(pool, actor, new Date("2026-11-24T12:00:00.000Z"));
+  const board = await allTimeStats(pool, actor);
   assert.equal(board.kind, "text");
   if (board.kind === "text") {
-    assert.match(board.text, /sam — 4 раз\(а\)/);
+    assert.match(board.text, /sam — 1 раз\(а\)/);
+    assert.doesNotMatch(board.text, /— 4 раз/);
     assert.match(board.text, /Всего участников — 0/);
   }
 });
@@ -232,7 +254,7 @@ test("a leaver with a pick this Moscow year is on the year board", async () => {
   const chatId = randomUUID();
   await register(pool, { chatId, userId: "1", username: "alex", firstName: "Alex" });
   await register(pool, { chatId, userId: "2", username: "sam", firstName: "Sam" });
-  await tryRecordPick(pool, chatId, "2026-11-24", "2");
+  await tryRecordWin(pool, chatId, await prizeId(chatId), "2026-11-24", "2");
   await memberLeft(pool, chatId, "2");
   const actor = { chatId, userId: "1", username: "alex", firstName: "Alex" };
   const board = await yearStats(pool, actor, new Date("2026-11-27T12:00:00.000Z"));
@@ -240,5 +262,185 @@ test("a leaver with a pick this Moscow year is on the year board", async () => {
   if (board.kind === "text") {
     assert.match(board.text, /1\. sam — 1 раз\(а\)/);
     assert.match(board.text, /Всего участников — 1/);
+    assert.match(board.text, /^Топ-10 за текущий год — Пидор дня:/);
   }
+});
+
+const drawOpts = (index: number) => ({
+  now: new Date("2026-11-24T12:00:00.000Z"),
+  randomIndex: () => index,
+  scriptIndex: () => 0,
+  lookup: async (userId: string) => stay(userId === "1" ? "alex" : "sam", userId === "1" ? "Alex" : "Sam"),
+});
+
+test("two prizes can each have a winner on the same Moscow date", async () => {
+  const chatId = randomUUID();
+  const alex = { chatId, userId: "1", username: "alex", firstName: "Alex" };
+  const sam = { chatId, userId: "2", username: "sam", firstName: "Sam" };
+  await register(pool, alex);
+  await register(pool, sam);
+  const first = await play(pool, alex, drawOpts(0));
+  assert.equal(first.kind, "skit");
+  assert.deepEqual(
+    await prizeCommand(pool, alex, "Кот", "pickwinner_bot"),
+    textReply("Активный приз: Кот"),
+  );
+  const second = await play(pool, alex, drawOpts(0));
+  assert.equal(second.kind, "skit");
+  if (second.kind === "skit") assert.equal(second.reveal, "Кот — @alex");
+  const again = await play(pool, sam, drawOpts(1));
+  assert.equal(again.kind, "text");
+  const prizes = await listPrizes(pool, chatId);
+  assert.equal(prizes.length, 2);
+  const day = "2026-11-24";
+  const winners = await Promise.all(prizes.map((prize) => getPick(pool, chatId, prize.id, day)));
+  assert.deepEqual(winners.map((winner) => winner?.userId).sort(), ["1", "1"]);
+});
+
+test("two simultaneous draws for one prize produce one win", async () => {
+  const chatId = randomUUID();
+  const alex = { chatId, userId: "1", username: "alex", firstName: "Alex" };
+  const sam = { chatId, userId: "2", username: "sam", firstName: "Sam" };
+  await register(pool, alex);
+  await register(pool, sam);
+  const replies = await Promise.all([play(pool, alex, drawOpts(0)), play(pool, sam, drawOpts(0))]);
+  const skits = replies.filter((reply) => reply.kind === "skit");
+  const lines = replies.filter((reply) => reply.kind === "text");
+  assert.equal(skits.length, 1);
+  assert.equal(lines.length, 1);
+  if (lines[0]?.kind === "text") {
+    assert.equal(lines[0].text, "Согласно моей информации, по результатам сегодняшнего розыгрыша «Пидор дня» — alex!");
+  }
+  const wins = await pool.query(`SELECT COUNT(*)::int AS n FROM picks WHERE chat_id = $1`, [chatId]);
+  assert.equal(wins.rows[0]?.n, 1);
+});
+
+test("stats stay on the active prize and the total adds every prize except sublime", async () => {
+  const chatId = randomUUID();
+  const alex = { chatId, userId: "1", username: "alex", firstName: "Alex" };
+  const sam = { chatId, userId: "2", username: "sam", firstName: "Sam" };
+  await register(pool, alex);
+  await register(pool, sam);
+  await pool.query(
+    `UPDATE players SET imported_all_time = 146 WHERE chat_id = $1 AND user_id = '1'`,
+    [chatId],
+  );
+  await play(pool, alex, drawOpts(0));
+  await prizeCommand(pool, alex, "Кот", "pickwinner_bot");
+  await play(pool, sam, { ...drawOpts(1), now: new Date("2026-11-24T12:00:00.000Z") });
+  const year = await yearStats(pool, alex, new Date("2026-11-24T12:00:00.000Z"));
+  const all = await allTimeStats(pool, alex);
+  const total = await totalStats(pool, alex);
+  const old = await sublimeStats(pool, alex);
+  const mine = await meStats(pool, alex);
+  assert.equal(year.kind, "text");
+  assert.equal(all.kind, "text");
+  assert.equal(total.kind, "text");
+  assert.equal(mine.kind, "text");
+  if (year.kind === "text" && all.kind === "text" && total.kind === "text" && mine.kind === "text" && old.kind === "text") {
+    assert.match(year.text, /^Топ-10 за текущий год — Кот:/);
+    assert.match(year.text, /sam — 1 раз/);
+    assert.doesNotMatch(year.text, /alex/);
+    assert.match(all.text, /^Топ-10 за всё время — Кот:/);
+    assert.doesNotMatch(all.text, /alex/);
+    assert.match(total.text, /^Топ-10 за всё время — все призы вместе:/);
+    assert.match(total.text, /Здесь сложены победы во всех призах./);
+    assert.match(total.text, /alex — 1 раз/);
+    assert.match(total.text, /sam — 1 раз/);
+    assert.doesNotMatch(total.text, /146/);
+    assert.match(old.text, /alex — 146 раз/);
+    assert.equal(mine.text, "@alex, «Кот» — 0 раз.\nПо всем призам вместе — 1 раз.");
+  }
+  await prizeCommand(pool, alex, "пидор   дня", "pickwinner_bot");
+  const back = await allTimeStats(pool, alex);
+  if (back.kind === "text") {
+    assert.match(back.text, /Топ-10 за всё время — Пидор дня:/);
+    assert.match(back.text, /alex — 1 раз/);
+    assert.doesNotMatch(back.text, /sam/);
+  }
+});
+
+test("a prize with players and no wins shows the header and the participant line", async () => {
+  const chatId = randomUUID();
+  const alex = { chatId, userId: "1", username: "alex", firstName: "Alex" };
+  await register(pool, alex);
+  await register(pool, { chatId, userId: "2", username: "sam", firstName: "Sam" });
+  const board = await yearStats(pool, alex, new Date("2026-11-24T12:00:00.000Z"));
+  assert.equal(board.kind, "text");
+  if (board.kind === "text") {
+    assert.equal(board.text, "Топ-10 за текущий год — Пидор дня:\n\nВсего участников — 2");
+  }
+});
+
+test("case and spaces match a prize, a hyphen stays separate, and length is capped at 80", async () => {
+  const chatId = randomUUID();
+  const alex = { chatId, userId: "1", username: "alex", firstName: "Alex" };
+  await register(pool, alex);
+  const title = "Я".repeat(80);
+  assert.deepEqual(await prizeCommand(pool, alex, `  ${title}  `, "bot"), textReply(`Активный приз: ${title}`));
+  assert.equal((await listPrizes(pool, chatId)).some((prize) => prize.title === title), true);
+  assert.deepEqual(
+    await prizeCommand(pool, alex, `${title}я`, "bot"),
+    textReply("Название приза должно быть не длиннее 80 символов."),
+  );
+  assert.deepEqual(await prizeCommand(pool, alex, "Prize 1", "bot"), textReply("Активный приз: Prize 1"));
+  assert.deepEqual(await prizeCommand(pool, alex, "  prize   1 ", "bot"), textReply("Активный приз: Prize 1"));
+  assert.deepEqual(await prizeCommand(pool, alex, "Prize-1", "bot"), textReply("Активный приз: Prize-1"));
+  const titles = (await listPrizes(pool, chatId)).map((prize) => prize.title);
+  assert.equal(titles.includes("Prize 1"), true);
+  assert.equal(titles.includes("Prize-1"), true);
+  assert.equal(titles.filter((item) => item === "Prize 1").length, 1);
+});
+
+test("an unregistered sender cannot switch or create a prize", async () => {
+  const chatId = randomUUID();
+  const stranger = { chatId, userId: "9", username: "nope", firstName: "Nope" };
+  assert.deepEqual(await prizeCommand(pool, stranger, "", "bot"), textReply("Сначала зарегистрируйтесь: /pwreg"));
+  assert.deepEqual(await prizeCommand(pool, stranger, "Кот", "bot"), textReply("Сначала зарегистрируйтесь: /pwreg"));
+  assert.deepEqual(await listPrizes(pool, chatId), []);
+  assert.deepEqual(await choosePrize(pool, stranger, randomUUID()), {
+    toast: "Сначала зарегистрируйтесь: /pwreg",
+    post: null,
+  });
+});
+
+test("the prize menu names the active prize and links to the full-height screen", async () => {
+  const chatId = randomUUID();
+  const alex = { chatId, userId: "1", username: "alex", firstName: "Alex" };
+  await register(pool, alex);
+  await prizeCommand(pool, alex, "Я".repeat(80), "pickwinner_bot");
+  const menu = await prizeCommand(pool, alex, "   ", "pickwinner_bot");
+  assert.equal(menu.kind, "keyboard");
+  if (menu.kind === "keyboard") {
+    assert.match(menu.text, /^Активный приз: /);
+    const buttons = menu.rows.flat();
+    const callbacks = buttons.filter((button) => "callbackData" in button);
+    assert.equal(callbacks.length, 2);
+    assert.ok(callbacks.every((button) => button.text.length <= 64));
+    const link = buttons.at(-1);
+    assert.ok(link && "url" in link);
+    assert.equal(link.text, "Найти или создать");
+    assert.match(link.url, /^https:\/\/t\.me\/pickwinner_bot\/prize\?startapp=[A-Za-z0-9_-]+$/);
+    assert.equal(link.url.includes("mode=compact"), false);
+    assert.equal(JSON.stringify(menu).includes("web_app"), false);
+  }
+  const active = await getActivePrize(pool, chatId);
+  if (!active) throw new Error("missing prize");
+  assert.deepEqual(await choosePrize(pool, alex, active.id), { toast: "Уже выбран", post: null });
+  const logged: string[] = [];
+  const original = console.error;
+  console.error = (line?: unknown) => {
+    logged.push(String(line));
+  };
+  try {
+    const missing = await choosePrize(pool, alex, randomUUID());
+    assert.equal(missing.toast, "Этот приз недоступен.");
+    assert.equal(missing.post, null);
+  } finally {
+    console.error = original;
+  }
+  assert.equal(logged.length, 1);
+  assert.match(logged[0] ?? "", new RegExp(chatId));
+  assert.match(logged[0] ?? "", /prize unavailable/);
+  assert.equal((await getActivePrize(pool, chatId))?.id, active.id);
 });

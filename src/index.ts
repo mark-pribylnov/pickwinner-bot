@@ -3,7 +3,8 @@ import type { Server } from "node:http";
 import { maintenanceFrom, readConfig } from "./config.js";
 import { closePool, createPool, migrate } from "./db.js";
 import { loadEnvFile } from "./env.js";
-import { createBot, startBot, startWebhook } from "./telegram.js";
+import { logStartupFailure } from "./failure.js";
+import { createBot, startBot, startWebhook, telegramId } from "./telegram.js";
 
 loadEnvFile(".env");
 
@@ -11,24 +12,27 @@ let config: ReturnType<typeof readConfig>;
 try {
   config = readConfig(process.env);
 } catch (error) {
-  console.error(error instanceof Error ? error.message : "configuration failed");
+  logStartupFailure(error);
   process.exit(1);
 }
 
 const pool = createPool(config.databaseUrl);
+const maintenance = maintenanceFrom(process.env);
 try {
   await migrate(pool);
-} catch {
-  console.error("database connection failed");
+} catch (error) {
+  logStartupFailure(error);
   process.exit(1);
 }
 
 const bot = createBot(config.botToken, {
   pool,
+  botToken: config.botToken,
+  databaseUrl: config.databaseUrl,
   now: () => new Date(),
   randomIndex: (length) => randomInt(0, length),
   scriptIndex: (length) => randomInt(0, length),
-  maintenance: maintenanceFrom(process.env),
+  maintenance,
 });
 
 let stopping = false;
@@ -54,7 +58,17 @@ process.once("SIGTERM", () => {
 });
 
 if (config.webhook) {
-  server = await startWebhook(bot, config.webhook);
+  server = await startWebhook(bot, config.webhook, {
+    pool,
+    botToken: config.botToken,
+    databaseUrl: config.databaseUrl,
+    maintenance,
+    sendAnnouncement: async (chatId, text) => {
+      const id = telegramId(chatId);
+      if (id === null) throw new Error("group id is not a telegram id");
+      await bot.api.sendMessage(id, text);
+    },
+  });
   const address = server.address();
   const port = address && typeof address !== "string" ? address.port : config.webhook.port;
   console.log(

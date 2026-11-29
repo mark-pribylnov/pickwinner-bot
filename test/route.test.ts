@@ -19,7 +19,12 @@ function spies(): RouteDeps & { calls: string[] } {
     yearStats: reply("yearStats"),
     allTimeStats: reply("allTimeStats"),
     sublimeStats: reply("sublimeStats"),
+    totalStats: reply("totalStats"),
     me: reply("me"),
+    prize: async (_actor, argument) => {
+      calls.push(`prize:${argument}`);
+      return textReply("ok");
+    },
     memberLeft: async () => {
       calls.push("left");
     },
@@ -64,8 +69,10 @@ test("each group command calls its handler", async () => {
   const expected = [
     ["pw", "play"],
     ["pwreg", "register"],
+    ["pwprize", "prize:"],
     ["pwstats", "yearStats"],
     ["pwall", "allTimeStats"],
+    ["pwtotal", "totalStats"],
     ["pwold", "sublimeStats"],
     ["pwme", "me"],
   ] as const;
@@ -73,7 +80,18 @@ test("each group command calls its handler", async () => {
     assert.deepEqual(await route(command(name, "group"), deps), textReply("ok"));
     assert.equal(deps.calls.at(-1), call);
   }
-  assert.deepEqual(deps.calls, ["play", "register", "yearStats", "allTimeStats", "sublimeStats", "me"]);
+  assert.deepEqual(deps.calls, [
+    "play",
+    "register",
+    "prize:",
+    "yearStats",
+    "allTimeStats",
+    "totalStats",
+    "sublimeStats",
+    "me",
+  ]);
+  assert.deepEqual(await route({ ...command("pwprize", "group"), argument: "Кот" }, deps), textReply("ok"));
+  assert.equal(deps.calls.at(-1), "prize:Кот");
 });
 
 test("the English commands are gone", async () => {
@@ -87,10 +105,12 @@ test("the English commands are gone", async () => {
 test("maintenance answers every command and calls nothing", async () => {
   const deps = spies();
   for (const chatType of ["private", "group"]) {
-    assert.deepEqual(
-      await dispatch({ maintenance: true, event: command("pw", chatType) }, deps),
-      maintenanceMessage(),
-    );
+    for (const name of ["pw", "pwprize", "pwtotal"]) {
+      assert.deepEqual(
+        await dispatch({ maintenance: true, event: command(name, chatType) }, deps),
+        maintenanceMessage(),
+      );
+    }
   }
   assert.deepEqual(deps.calls, []);
 });

@@ -24,13 +24,25 @@ test("reconcile drops leavers, keeps lookup failures, and refreshes names", asyn
   await registerPlayer(pool, { chatId, userId: "in", username: "old", firstName: "Old" });
   await pool.query("UPDATE players SET score = 4 WHERE chat_id = $1 AND user_id = 'out'", [chatId]);
 
+  const logged: string[] = [];
+  const original = console.error;
+  console.error = (line?: unknown) => {
+    logged.push(String(line));
+  };
+  try {
   await reconcileRegistered(pool, chatId, async (userId) => {
     if (userId === "out") return { state: "out", username: "gone", firstName: "Gone" };
     if (userId === "bad") throw new Error("network");
     return { state: "in", username: "newname", firstName: "New" };
   });
+  } finally {
+    console.error = original;
+  }
 
   const players = new Map((await listPlayers(pool, chatId)).map((player) => [player.userId, player]));
+  assert.equal(logged.length, 1);
+  assert.match(logged[0] ?? "", /network/);
+  assert.match(logged[0] ?? "", new RegExp(chatId));
   assert.equal(players.get("out")?.registered, false);
   assert.equal(players.get("out")?.score, 4);
   assert.equal(players.get("bad")?.registered, true);

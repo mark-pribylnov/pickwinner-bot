@@ -20,14 +20,23 @@ export function formatBoard(
 
 export function meLine(
   person: { username: string; firstName: string; userId: string },
-  count: number,
+  title: string,
+  prizeCount: number,
+  totalCount: number,
 ): string {
   const name = person.username !== "" ? `@${person.username}` : plainName(person);
-  return `${name}, ты был(а) пидором дня — ${count} раз!`;
+  return `${name}, «${title}» — ${prizeCount} раз.\nПо всем призам вместе — ${totalCount} раз.`;
 }
 
-export const yearHeader = "Топ-10 пидоров за текущий год:";
-export const allTimeHeader = "Топ-10 пидоров за все время:";
+export function yearHeader(title: string): string {
+  return `Топ-10 за текущий год — ${title}:`;
+}
+
+export function allTimeHeader(title: string): string {
+  return `Топ-10 за всё время — ${title}:`;
+}
+
+export const totalHeader = "Топ-10 за всё время — все призы вместе:\nЗдесь сложены победы во всех призах.";
 export const sublimeHeader = "Топ-10 пидоров Sublime за все время:";
 export const sublimeNote =
   "Это статистика старого бота Sublime. Эти числа не учитываются в статистике Pickwinner.";

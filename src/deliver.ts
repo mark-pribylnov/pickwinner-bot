@@ -1,8 +1,8 @@
-import type { MessageEntity } from "grammy/types";
+import type { InlineKeyboardMarkup, MessageEntity } from "grammy/types";
 import type { Reply } from "./reply.js";
 import { skitPauseMs } from "./reply.js";
 
-type Extra = { entities: MessageEntity[] };
+type Extra = { entities?: MessageEntity[]; reply_markup?: InlineKeyboardMarkup };
 
 export async function deliver(
   reply: Reply | null,
@@ -13,6 +13,20 @@ export async function deliver(
   if (!reply) return;
   if (reply.kind === "text") {
     await send(reply.text);
+    return;
+  }
+  if (reply.kind === "keyboard") {
+    await send(reply.text, {
+      reply_markup: {
+        inline_keyboard: reply.rows.map((row) =>
+          row.map((button) =>
+            "url" in button
+              ? { text: button.text, url: button.url }
+              : { text: button.text, callback_data: button.callbackData },
+          ),
+        ),
+      },
+    });
     return;
   }
   if (reply.kind === "spoiler") {

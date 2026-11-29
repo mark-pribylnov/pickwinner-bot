@@ -43,8 +43,10 @@ test("the command menu lists the game commands", () => {
   assert.deepEqual(commandMenu, [
     { command: "pw", description: "Запустить розыгрыш" },
     { command: "pwreg", description: "Зарегистрироваться" },
-    { command: "pwstats", description: "Топ за текущий год" },
-    { command: "pwall", description: "Топ за всё время" },
+    { command: "pwprize", description: "Сменить приз" },
+    { command: "pwstats", description: "Топ приза за текущий год" },
+    { command: "pwall", description: "Топ приза за всё время" },
+    { command: "pwtotal", description: "Топ по всем призам" },
     { command: "pwold", description: "Старый топ из Sublime Bot" },
     { command: "pwme", description: "Личная статистика" },
     { command: "pwrules", description: "Правила игры" },
@@ -58,6 +60,8 @@ function maintenanceBot() {
   } as unknown as Pool;
   const bot = createBot("123:abc", {
     pool,
+    botToken: "123:abc",
+    databaseUrl: "postgres://localhost/pickwinner_test",
     maintenance: true,
     now: () => new Date(),
     randomIndex: () => 0,
@@ -122,4 +126,75 @@ test("maintenance sends nothing for a join or a leave", async () => {
     message: { message_id: 11, date: 0, chat, from, left_chat_member: from },
   } as never);
   assert.deepEqual(sent, []);
+});
+
+test("maintenance does not save a prize button", async () => {
+  const { bot, sent } = maintenanceBot();
+  await bot.handleUpdate({
+    update_id: 20,
+    callback_query: {
+      id: "cb",
+      from,
+      chat_instance: "x",
+      data: "prize:missing",
+      message: { message_id: 20, date: 0, chat, text: "menu" },
+    },
+  } as never);
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0]?.startsWith("Прямо сейчас вносятся изменения"));
+});
+
+test("a database failure during /pw is a short line and the log keeps the cause", async () => {
+  const token = "123:SECRET";
+  const pool = {
+    query: async () => {
+      throw Object.assign(new Error(`connect ECONNREFUSED ${token} postgres://db.example/app`), {
+        code: "ECONNREFUSED",
+      });
+    },
+    connect: async () => {
+      throw Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" });
+    },
+  } as unknown as Pool;
+  const bot = createBot(token, {
+    pool,
+    botToken: token,
+    databaseUrl: "postgres://db.example/app",
+    maintenance: false,
+    now: () => new Date(),
+    randomIndex: () => 0,
+    scriptIndex: () => 0,
+  });
+  bot.botInfo = {
+    id: 1,
+    is_bot: true,
+    first_name: "Bot",
+    username: "pickwinner_bot",
+    can_join_groups: true,
+    can_read_all_group_messages: false,
+    supports_inline_queries: false,
+    can_connect_to_business: false,
+    has_main_web_app: false,
+    has_topics_enabled: false,
+    allows_users_to_create_topics: false,
+  };
+  const sent: string[] = [];
+  bot.api.config.use(async (_prev, method, payload) => {
+    if (method === "sendMessage") sent.push((payload as { text: string }).text);
+    return { ok: true, result: true } as never;
+  });
+  const logged: string[] = [];
+  const original = console.error;
+  console.error = (line?: unknown) => {
+    logged.push(String(line));
+  };
+  try {
+    await bot.handleUpdate(commandUpdate(30, "/pw"));
+  } finally {
+    console.error = original;
+  }
+  assert.deepEqual(sent, ["База данных недоступна. Попробуйте ещё раз."]);
+  assert.equal(sent[0]?.includes(token), false);
+  assert.match(logged[0] ?? "", /ECONNREFUSED/);
+  assert.match(logged[0] ?? "", /SECRET/);
 });
