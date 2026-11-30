@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import test from "node:test";
 import {
+  chatIdFromStartParam,
   chatIdFromToken,
   displayTitle,
   matchKey,
   prizeChoices,
   prizeLink,
+  prizeListLink,
   prizeToken,
   titleIssue,
   verifyInitData,
@@ -73,11 +75,29 @@ test("init data is accepted only with a valid signature and group token", () => 
   assert.equal(verifyInitData("", token), null);
 });
 
-function signedInit(botToken: string, chatId: string, userId: number): string {
+test("the list link prefixes the group token with all-", () => {
+  const chatId = "-1001234567890";
+  const token = prizeToken(chatId);
+  assert.equal(chatIdFromStartParam(token), chatId);
+  assert.equal(chatIdFromStartParam(`all-${token}`), chatId);
+  assert.equal(chatIdFromStartParam(`nope-${token}`), null);
+  assert.equal(chatIdFromStartParam("nope"), null);
+  assert.equal(chatIdFromStartParam("all-"), null);
+  assert.equal(chatIdFromStartParam("all-@@@"), null);
+  const link = prizeListLink("pickwinner_bot", chatId);
+  assert.equal(link, `https://t.me/pickwinner_bot/prize?startapp=all-${token}`);
+  assert.equal(link.includes("mode=compact"), false);
+  const init = signedInit("123:abc", chatId, 5, `all-${token}`);
+  assert.deepEqual(verifyInitData(init, "123:abc"), { userId: "5", chatId });
+  const broken = signedInit("123:abc", chatId, 5, "nope");
+  assert.equal(verifyInitData(broken, "123:abc"), null);
+});
+
+function signedInit(botToken: string, chatId: string, userId: number, startParam = prizeToken(chatId)): string {
   const fields: [string, string][] = [
     ["auth_date", "1710000000"],
     ["query_id", "AAE"],
-    ["start_param", prizeToken(chatId)],
+    ["start_param", startParam],
     ["user", JSON.stringify({ id: userId, first_name: "Alex", username: "alex" })],
   ];
   const check = [...fields]

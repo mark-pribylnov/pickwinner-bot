@@ -72,6 +72,15 @@ export function prizeLink(username: string, chatId: string): string {
   return `https://t.me/${username}/prize?startapp=${prizeToken(chatId)}`;
 }
 
+export function prizeListLink(username: string, chatId: string): string {
+  return `https://t.me/${username}/prize?startapp=all-${prizeToken(chatId)}`;
+}
+
+export function chatIdFromStartParam(start: string): string | null {
+  const token = start.startsWith("all-") ? start.slice(4) : start;
+  return chatIdFromToken(token);
+}
+
 export type InitData = {
   userId: string;
   chatId: string;
@@ -97,7 +106,7 @@ export function verifyInitData(initData: string, botToken: string): InitData | n
   const userRaw = params.get("user");
   const start = params.get("start_param");
   if (!userRaw || !start) return null;
-  const chatId = chatIdFromToken(start);
+  const chatId = chatIdFromStartParam(start);
   if (!chatId) return null;
   let userId: string;
   try {

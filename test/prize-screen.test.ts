@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { GrammyError } from "grammy";
 import type { Pool } from "pg";
 import { ru } from "../src/copy.js";
-import { closePool, createPool, getActivePrize, listPrizes, migrate, registerPlayer } from "../src/db.js";
+import { closePool, countWins, createPool, getActivePrize, listPrizes, migrate, registerPlayer, tryRecordWin } from "../src/db.js";
 import { prizeApi, prizePage } from "../src/prize-screen.js";
 import { prizeToken } from "../src/prize.js";
 import { testDatabaseUrl } from "./postgres.js";
@@ -214,6 +215,218 @@ test("the prize page follows the Telegram light or dark theme", () => {
   assert.match(prizePage(true), /#1c1c1e/);
 });
 
+test("a registered player can delete a prize and the wins stay stored", async () => {
+  const chatId = `-${Date.now()}4`;
+  await registerPlayer(pool, { chatId, userId: "5", username: "alex", firstName: "Alex" });
+  await prizeApi({
+    pool,
+    maintenance: false,
+    botToken,
+    databaseUrl: "postgres://localhost/pickwinner_test",
+    rawBody: JSON.stringify({ initData: signedInit(chatId, 5), create: true, query: "Кот" }),
+    sendAnnouncement: async () => {},
+  });
+  const prize = await getActivePrize(pool, chatId);
+  if (!prize) throw new Error("missing prize");
+  assert.equal(await tryRecordWin(pool, chatId, prize.id, "2026-11-24", "5"), "recorded");
+  const sent: string[] = [];
+  const logged: string[] = [];
+  const original = console.error;
+  console.error = (line?: unknown) => {
+    logged.push(String(line));
+  };
+  const listInit = signedInit(chatId, 5, `all-${prizeToken(chatId)}`);
+  try {
+    const stranger = await prizeApi({
+      pool,
+      maintenance: false,
+      botToken,
+      databaseUrl: "postgres://localhost/pickwinner_test",
+      rawBody: JSON.stringify({ initData: signedInit(chatId, 2, `all-${prizeToken(chatId)}`), deleteId: prize.id }),
+      sendAnnouncement: async () => {
+        throw new Error("should not send");
+      },
+    });
+    assert.deepEqual(stranger, { ok: false, message: ru.registerBeforePlay });
+    assert.equal((await listPrizes(pool, chatId)).length, 1);
+
+    const foreign = await prizeApi({
+      pool,
+      maintenance: false,
+      botToken,
+      databaseUrl: "postgres://localhost/pickwinner_test",
+      rawBody: JSON.stringify({ initData: listInit, deleteId: randomUUID() }),
+      sendAnnouncement: async () => {
+        throw new Error("should not send");
+      },
+    });
+    assert.deepEqual(foreign, { ok: false, message: ru.prizeUnavailable });
+
+    const deleted = await prizeApi({
+      pool,
+      maintenance: false,
+      botToken,
+      databaseUrl: "postgres://localhost/pickwinner_test",
+      rawBody: JSON.stringify({ initData: listInit, deleteId: prize.id }),
+      sendAnnouncement: async (_chatId, text) => {
+        sent.push(text);
+      },
+    });
+    assert.deepEqual(sent, ["Приз удалён: Кот"]);
+    assert.equal(deleted.ok, true);
+    if (deleted.ok && deleted.close === false) {
+      assert.deepEqual(deleted.rows, []);
+      assert.equal(deleted.createLabel, null);
+      assert.equal(deleted.currentLine, null);
+    }
+    const stored = await pool.query<{ deleted_at: Date | null; n: number }>(
+      `SELECT deleted_at, (SELECT COUNT(*)::int FROM picks WHERE prize_id = $1) AS n FROM prizes WHERE id = $1`,
+      [prize.id],
+    );
+    assert.ok(stored.rows[0]?.deleted_at);
+    assert.equal(stored.rows[0]?.n, 1);
+    assert.equal((await countWins(pool, chatId)).size, 0);
+
+    const again = await prizeApi({
+      pool,
+      maintenance: false,
+      botToken,
+      databaseUrl: "postgres://localhost/pickwinner_test",
+      rawBody: JSON.stringify({ initData: listInit, deleteId: prize.id }),
+      sendAnnouncement: async (_chatId, text) => {
+        sent.push(text);
+      },
+    });
+    assert.deepEqual(again, { ok: false, message: ru.prizeUnavailable });
+    assert.deepEqual(sent, ["Приз удалён: Кот"]);
+  } finally {
+    console.error = original;
+  }
+  assert.equal(logged.some((line) => line.includes(chatId) && line.includes(prize.id)), true);
+});
+
+test("a rejected delete announcement leaves the prize deleted", async () => {
+  const chatId = `-${Date.now()}5`;
+  await registerPlayer(pool, { chatId, userId: "5", username: "alex", firstName: "Alex" });
+  await prizeApi({
+    pool,
+    maintenance: false,
+    botToken,
+    databaseUrl: "postgres://localhost/pickwinner_test",
+    rawBody: JSON.stringify({ initData: signedInit(chatId, 5), create: true, query: "Кот" }),
+    sendAnnouncement: async () => {},
+  });
+  const prize = await getActivePrize(pool, chatId);
+  if (!prize) throw new Error("missing prize");
+  const description = "Bad Request: chat not found 123:abc";
+  const original = console.error;
+  console.error = () => {};
+  let failed: unknown;
+  try {
+    failed = await prizeApi({
+      pool,
+      maintenance: false,
+      botToken,
+      databaseUrl: "postgres://localhost/pickwinner_test",
+      rawBody: JSON.stringify({ initData: signedInit(chatId, 5), deleteId: prize.id }),
+      sendAnnouncement: async () => {
+        throw new GrammyError("Call to 'sendMessage' failed!", { ok: false, error_code: 400, description }, "sendMessage", {});
+      },
+    });
+  } finally {
+    console.error = original;
+  }
+  assert.deepEqual(failed, { ok: false, message: ru.telegramRejected });
+  const stored = await pool.query<{ deleted_at: Date | null }>(`SELECT deleted_at FROM prizes WHERE id = $1`, [prize.id]);
+  assert.ok(stored.rows[0]?.deleted_at);
+});
+
+test("an exact deleted title is offered alone and a partial search skips it", async () => {
+  const chatId = `-${Date.now()}6`;
+  await registerPlayer(pool, { chatId, userId: "5", username: "alex", firstName: "Alex" });
+  await prizeApi({
+    pool,
+    maintenance: false,
+    botToken,
+    databaseUrl: "postgres://localhost/pickwinner_test",
+    rawBody: JSON.stringify({ initData: signedInit(chatId, 5), create: true, query: "Prize 1" }),
+    sendAnnouncement: async () => {},
+  });
+  const prize = await getActivePrize(pool, chatId);
+  if (!prize) throw new Error("missing prize");
+  await prizeApi({
+    pool,
+    maintenance: false,
+    botToken,
+    databaseUrl: "postgres://localhost/pickwinner_test",
+    rawBody: JSON.stringify({ initData: signedInit(chatId, 5), deleteId: prize.id }),
+    sendAnnouncement: async () => {},
+  });
+  const exact = await prizeApi({
+    pool,
+    maintenance: false,
+    botToken,
+    databaseUrl: "postgres://localhost/pickwinner_test",
+    rawBody: JSON.stringify({ initData: signedInit(chatId, 5), query: "  prize   1 " }),
+    sendAnnouncement: async () => {
+      throw new Error("search should not send");
+    },
+  });
+  assert.equal(exact.ok, true);
+  if (exact.ok && exact.close === false) {
+    assert.deepEqual(exact.rows, [{ id: prize.id, title: "Prize 1", plain: true }]);
+    assert.equal(exact.createLabel, null);
+  }
+  const partial = await prizeApi({
+    pool,
+    maintenance: false,
+    botToken,
+    databaseUrl: "postgres://localhost/pickwinner_test",
+    rawBody: JSON.stringify({ initData: signedInit(chatId, 5), query: "pri" }),
+    sendAnnouncement: async () => {
+      throw new Error("search should not send");
+    },
+  });
+  assert.equal(partial.ok, true);
+  if (partial.ok && partial.close === false) {
+    assert.deepEqual(partial.rows, []);
+    assert.equal(partial.createLabel, "Создать «pri»");
+  }
+  const sent: string[] = [];
+  const restored = await prizeApi({
+    pool,
+    maintenance: false,
+    botToken,
+    databaseUrl: "postgres://localhost/pickwinner_test",
+    rawBody: JSON.stringify({ initData: signedInit(chatId, 5), prizeId: prize.id }),
+    sendAnnouncement: async (_chatId, text) => {
+      sent.push(text);
+    },
+  });
+  assert.deepEqual(restored, { ok: true, close: true });
+  assert.deepEqual(sent, ["Активный приз: Prize 1"]);
+  assert.equal((await getActivePrize(pool, chatId))?.id, prize.id);
+});
+
+test("the list page names every live prize and confirms a delete without sending Назад", () => {
+  const page = prizePage(false);
+  const icon = readFileSync("docs/superpowers/specs/assets/trash-ff3b30.png").toString("base64");
+  assert.match(page, /Все призы/);
+  assert.match(page, /Удалить приз «/);
+  assert.match(page, /Этот приз будет также удалён из статистики\./);
+  assert.match(page, /Назад/);
+  assert.match(page, /#ff3b30/);
+  assert.match(page, /color: #ffffff/);
+  assert.match(page, /\.back \{ background: var\(--field\)/);
+  assert.match(page, /22px/);
+  assert.ok(page.includes(icon));
+  assert.match(page, /indexOf\("all-"\)/);
+  const backHandler = page.slice(page.indexOf('"#back"'), page.indexOf('"#confirm"'));
+  assert.match(backHandler, /classList\.remove\("open"\)/);
+  assert.equal(backHandler.includes("fetch("), false);
+  assert.match(page, /<input id="q"/);
+});
+
 test("maintenance writes nothing and shows the maintenance text", async () => {
   let calls = 0;
   const idle = {
@@ -231,7 +444,7 @@ test("maintenance writes nothing and shows the maintenance text", async () => {
     maintenance: true,
     botToken,
     databaseUrl: "postgres://localhost/pickwinner_test",
-    rawBody: JSON.stringify({ initData: signedInit("-100780", 5), create: true, query: "Кот" }),
+    rawBody: JSON.stringify({ initData: signedInit("-100780", 5), deleteId: "prize-1" }),
     sendAnnouncement: async () => {
       throw new Error("should not send");
     },
@@ -243,11 +456,11 @@ test("maintenance writes nothing and shows the maintenance text", async () => {
   assert.match(prizePage(false), /<input id="q"/);
 });
 
-function signedInit(chatId: string, userId: number): string {
+function signedInit(chatId: string, userId: number, startParam = prizeToken(chatId)): string {
   const fields: [string, string][] = [
     ["auth_date", "1710000000"],
     ["query_id", "AAE"],
-    ["start_param", prizeToken(chatId)],
+    ["start_param", startParam],
     ["user", JSON.stringify({ id: userId, first_name: "Alex", username: "alex" })],
   ];
   const check = [...fields]

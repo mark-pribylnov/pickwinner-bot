@@ -34,6 +34,12 @@ export const ru = {
   prizeTooLong: "Название приза должно быть не длиннее 80 символов.",
   alreadySelected: "Уже выбран",
   prizeUnavailable: "Этот приз недоступен.",
+  choosePrize: "Сначала выберите приз: /pwprize",
+  noPrizeChosen: "Приз не выбран.",
+  allPrizes: "Все призы",
+  back: "Назад",
+  deletePrize: "Удалить",
+  deletePrizeNote: "Этот приз будет также удалён из статистики.",
   findOrCreate: "Найти или создать",
   prizeExists: "уже есть",
   prizeNew: "новый",
@@ -65,6 +71,18 @@ export function currentPrizeLine(title: string): string {
 
 export function createPrizeLabel(title: string): string {
   return `Создать «${title}»`;
+}
+
+export function deletedPrizeLine(title: string): string {
+  return `Приз удалён: ${title}`;
+}
+
+export function deletePrizeQuestion(title: string): string {
+  return `Удалить приз «${title}»?`;
+}
+
+export function noPrizeMenuText(): string {
+  return `${ru.noPrizeChosen}\nПоследние призы:`;
 }
 
 export function maintenanceMessage(): SpoilerReply {

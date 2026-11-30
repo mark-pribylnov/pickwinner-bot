@@ -88,6 +88,7 @@ export async function migrate(pool: pg.Pool): Promise<void> {
       title text NOT NULL,
       match_key text NOT NULL,
       last_used_at timestamptz NOT NULL DEFAULT now(),
+      deleted_at timestamptz,
       UNIQUE (chat_id, match_key)
     )
   `);
@@ -110,6 +111,7 @@ export async function migrate(pool: pg.Pool): Promise<void> {
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS imported_year integer NOT NULL DEFAULT 0`);
   await pool.query(`ALTER TABLE players ADD COLUMN IF NOT EXISTS imported_for_year integer`);
   await pool.query(`ALTER TABLE picks ADD COLUMN IF NOT EXISTS prize_id text`);
+  await pool.query(`ALTER TABLE prizes ADD COLUMN IF NOT EXISTS deleted_at timestamptz`);
   await pool.query(
     `INSERT INTO prizes (id, chat_id, title, match_key)
      SELECT gen_random_uuid()::text, chats.chat_id, $1, $2
@@ -302,12 +304,13 @@ export async function countWins(
   filter: { prizeId?: string; year?: number } = {},
 ): Promise<Map<string, number>> {
   const result = await pool.query<{ user_id: string; picks: number }>(
-    `SELECT user_id, COUNT(*)::int AS picks
+    `SELECT picks.user_id, COUNT(*)::int AS picks
      FROM picks
-     WHERE chat_id = $1
-       AND ($2::text IS NULL OR prize_id = $2)
-       AND ($3::text IS NULL OR utc_date LIKE $3)
-     GROUP BY user_id`,
+     JOIN prizes ON prizes.id = picks.prize_id AND prizes.deleted_at IS NULL
+     WHERE picks.chat_id = $1
+       AND ($2::text IS NULL OR picks.prize_id = $2)
+       AND ($3::text IS NULL OR picks.utc_date LIKE $3)
+     GROUP BY picks.user_id`,
     [chatId, filter.prizeId ?? null, filter.year === undefined ? null : `${filter.year}-%`],
   );
   return new Map(result.rows.map((row) => [row.user_id, Number(row.picks)]));
@@ -462,7 +465,7 @@ export async function listPrizes(pool: pg.Pool, chatId: string): Promise<PrizeRo
   const result = await pool.query<{ id: string; chat_id: string; title: string; match_key: string }>(
     `SELECT id, chat_id, title, match_key
      FROM prizes
-     WHERE chat_id = $1
+     WHERE chat_id = $1 AND deleted_at IS NULL
      ORDER BY last_used_at DESC, title ASC`,
     [chatId],
   );
@@ -474,7 +477,7 @@ export async function getActivePrize(pool: pg.Pool, chatId: string): Promise<Pri
     `SELECT prizes.id, prizes.chat_id, prizes.title, prizes.match_key
      FROM active_prizes
      JOIN prizes ON prizes.id = active_prizes.prize_id AND prizes.chat_id = active_prizes.chat_id
-     WHERE active_prizes.chat_id = $1`,
+     WHERE active_prizes.chat_id = $1 AND prizes.deleted_at IS NULL`,
     [chatId],
   );
   const row = result.rows[0];
@@ -483,36 +486,44 @@ export async function getActivePrize(pool: pg.Pool, chatId: string): Promise<Pri
 
 export async function ensureActivePrize(pool: pg.Pool, chatId: string): Promise<PrizeRow> {
   return withTransaction(pool, async (client) => {
+    const active = await client.query<{ id: string; chat_id: string; title: string; match_key: string }>(
+      `SELECT prizes.id, prizes.chat_id, prizes.title, prizes.match_key
+       FROM active_prizes
+       JOIN prizes ON prizes.id = active_prizes.prize_id AND prizes.chat_id = active_prizes.chat_id
+       WHERE active_prizes.chat_id = $1 AND prizes.deleted_at IS NULL`,
+      [chatId],
+    );
+    const current = active.rows[0];
+    if (current) {
+      await client.query(
+        `INSERT INTO prizes (id, chat_id, title, match_key)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (chat_id, match_key) DO NOTHING`,
+        [randomUUID(), chatId, DEFAULT_TITLE, defaultKey],
+      );
+      return prizeFrom(current);
+    }
+    const live = await client.query(`SELECT 1 FROM prizes WHERE chat_id = $1 AND deleted_at IS NULL LIMIT 1`, [chatId]);
+    if ((live.rowCount ?? 0) > 0) throw new Error("active prize is missing");
     await client.query(
       `INSERT INTO prizes (id, chat_id, title, match_key)
        VALUES ($1, $2, $3, $4)
        ON CONFLICT (chat_id, match_key) DO NOTHING`,
       [randomUUID(), chatId, DEFAULT_TITLE, defaultKey],
     );
-    const active = await client.query<{ prize_id: string }>(
-      `SELECT prize_id FROM active_prizes WHERE chat_id = $1`,
-      [chatId],
+    await client.query(`UPDATE prizes SET deleted_at = NULL WHERE chat_id = $1 AND match_key = $2`, [chatId, defaultKey]);
+    const fallback = await client.query<{ id: string }>(
+      `SELECT id FROM prizes WHERE chat_id = $1 AND match_key = $2`,
+      [chatId, defaultKey],
     );
-    const currentId = active.rows[0]?.prize_id;
-    const currentOk = currentId
-      ? ((await client.query(`SELECT 1 FROM prizes WHERE id = $1 AND chat_id = $2`, [currentId, chatId])).rowCount ?? 0) === 1
-      : false;
-    let prizeId = currentOk ? currentId : undefined;
-    if (!prizeId) {
-      const fallback = await client.query<{ id: string }>(
-        `SELECT id FROM prizes WHERE chat_id = $1 AND match_key = $2`,
-        [chatId, defaultKey],
-      );
-      const id = fallback.rows[0]?.id;
-      if (!id) throw new Error("default prize is missing");
-      prizeId = id;
-      await client.query(
-        `INSERT INTO active_prizes (chat_id, prize_id) VALUES ($1, $2)
-         ON CONFLICT (chat_id) DO UPDATE SET prize_id = EXCLUDED.prize_id`,
-        [chatId, prizeId],
-      );
-      await client.query(`UPDATE prizes SET last_used_at = now() WHERE id = $1`, [prizeId]);
-    }
+    const prizeId = fallback.rows[0]?.id;
+    if (!prizeId) throw new Error("default prize is missing");
+    await client.query(
+      `INSERT INTO active_prizes (chat_id, prize_id) VALUES ($1, $2)
+       ON CONFLICT (chat_id) DO UPDATE SET prize_id = EXCLUDED.prize_id`,
+      [chatId, prizeId],
+    );
+    await client.query(`UPDATE prizes SET last_used_at = now() WHERE id = $1`, [prizeId]);
     const row = await client.query<{ id: string; chat_id: string; title: string; match_key: string }>(
       `SELECT id, chat_id, title, match_key FROM prizes WHERE id = $1`,
       [prizeId],
@@ -535,7 +546,9 @@ export async function activateTitle(
     const saved = await client.query<{ id: string; title: string }>(
       `INSERT INTO prizes (id, chat_id, title, match_key)
        VALUES ($1, $2, $3, $4)
-       ON CONFLICT (chat_id, match_key) DO UPDATE SET title = prizes.title
+       ON CONFLICT (chat_id, match_key) DO UPDATE
+         SET title = prizes.title,
+             deleted_at = NULL
        RETURNING id, title`,
       [randomUUID(), chatId, title, matchKey(title)],
     );
@@ -557,8 +570,8 @@ export async function activatePrize(
   prizeId: string,
 ): Promise<{ status: "missing" } | { status: "same"; title: string } | { status: "active"; title: string }> {
   return withTransaction(pool, async (client) => {
-    const found = await client.query<{ title: string }>(
-      `SELECT title FROM prizes WHERE id = $1 AND chat_id = $2`,
+    const found = await client.query<{ title: string; deleted_at: Date | null }>(
+      `SELECT title, deleted_at FROM prizes WHERE id = $1 AND chat_id = $2`,
       [prizeId, chatId],
     );
     const prize = found.rows[0];
@@ -567,8 +580,8 @@ export async function activatePrize(
       `SELECT prize_id FROM active_prizes WHERE chat_id = $1`,
       [chatId],
     );
-    if (active.rows[0]?.prize_id === prizeId) return { status: "same", title: prize.title };
-    await client.query(`UPDATE prizes SET last_used_at = now() WHERE id = $1`, [prizeId]);
+    if (prize.deleted_at === null && active.rows[0]?.prize_id === prizeId) return { status: "same", title: prize.title };
+    await client.query(`UPDATE prizes SET deleted_at = NULL, last_used_at = now() WHERE id = $1`, [prizeId]);
     await client.query(
       `INSERT INTO active_prizes (chat_id, prize_id) VALUES ($1, $2)
        ON CONFLICT (chat_id) DO UPDATE SET prize_id = EXCLUDED.prize_id`,
@@ -576,6 +589,73 @@ export async function activatePrize(
     );
     return { status: "active", title: prize.title };
   });
+}
+
+export async function deletePrize(
+  pool: pg.Pool,
+  chatId: string,
+  prizeId: string,
+): Promise<{ status: "missing" } | { status: "deleted"; title: string }> {
+  return withTransaction(pool, async (client) => {
+    const updated = await client.query<{ title: string }>(
+      `UPDATE prizes SET deleted_at = now()
+       WHERE id = $1 AND chat_id = $2 AND deleted_at IS NULL
+       RETURNING title`,
+      [prizeId, chatId],
+    );
+    const prize = updated.rows[0];
+    if (!prize) return { status: "missing" };
+    await client.query(`DELETE FROM active_prizes WHERE chat_id = $1 AND prize_id = $2`, [chatId, prizeId]);
+    return { status: "deleted", title: prize.title };
+  });
+}
+
+export async function ensureNewGroupPrize(pool: pg.Pool, chatId: string): Promise<void> {
+  const existing = await pool.query(`SELECT 1 FROM prizes WHERE chat_id = $1 LIMIT 1`, [chatId]);
+  if ((existing.rowCount ?? 0) > 0) return;
+  await ensureActivePrize(pool, chatId);
+}
+
+export async function reviveDefaultPrize(pool: pg.Pool, chatId: string): Promise<void> {
+  await withTransaction(pool, async (client) => {
+    const live = await client.query(`SELECT 1 FROM prizes WHERE chat_id = $1 AND deleted_at IS NULL LIMIT 1`, [chatId]);
+    if ((live.rowCount ?? 0) > 0) return;
+    const any = await client.query(`SELECT 1 FROM prizes WHERE chat_id = $1 LIMIT 1`, [chatId]);
+    if ((any.rowCount ?? 0) === 0) return;
+    const existing = await client.query<{ id: string }>(
+      `SELECT id FROM prizes WHERE chat_id = $1 AND match_key = $2`,
+      [chatId, defaultKey],
+    );
+    let prizeId = existing.rows[0]?.id;
+    if (!prizeId) {
+      prizeId = randomUUID();
+      await client.query(
+        `INSERT INTO prizes (id, chat_id, title, match_key) VALUES ($1, $2, $3, $4)`,
+        [prizeId, chatId, DEFAULT_TITLE, defaultKey],
+      );
+    } else {
+      await client.query(`UPDATE prizes SET deleted_at = NULL WHERE id = $1`, [prizeId]);
+    }
+    await client.query(
+      `INSERT INTO active_prizes (chat_id, prize_id) VALUES ($1, $2)
+       ON CONFLICT (chat_id) DO UPDATE SET prize_id = EXCLUDED.prize_id`,
+      [chatId, prizeId],
+    );
+  });
+}
+
+export async function findPrizeByKey(
+  pool: pg.Pool,
+  chatId: string,
+  key: string,
+): Promise<{ id: string; title: string; deleted: boolean } | null> {
+  const result = await pool.query<{ id: string; title: string; deleted: boolean }>(
+    `SELECT id, title, deleted_at IS NOT NULL AS deleted
+     FROM prizes
+     WHERE chat_id = $1 AND match_key = $2`,
+    [chatId, key],
+  );
+  return result.rows[0] ?? null;
 }
 
 async function withTransaction<T>(pool: pg.Pool, run: (client: pg.PoolClient) => Promise<T>): Promise<T> {

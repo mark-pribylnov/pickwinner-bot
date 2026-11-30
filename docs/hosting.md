@@ -185,7 +185,7 @@ Send `/pwreg` in the group. The bot answers `Вы в игре.` (or `Эй, ты 
 
 ## BotFather: prize screen
 
-The button `Найти или создать` is an ordinary link. It looks like `https://t.me/<bot username>/prize?startapp=...` and it does not add `mode=compact`, so the screen opens at full height. Telegram opens that link only after this bot has a direct-link Mini App whose short name is `prize`.
+The button `Найти или создать` is an ordinary link. It looks like `https://t.me/<bot username>/prize?startapp=...` and it does not add `mode=compact`, so the screen opens at full height. Telegram opens that link only after this bot has a direct-link Mini App whose short name is `prize`. `Все призы` is the button under `Найти или создать`, and it opens the list in the same Mini App.
 
 Do this after the Cloud Run revision that serves the prize page is deployed. Open the `https://…run.app` address. The page body is `ok`. The prize page is that same address with `/prize` on the end. Open `https://…run.app/prize` once. You should see a page titled `Приз` with one text field. A browser outside Telegram cannot sign in, so the field will not load the group's prizes. That is enough to know the page is there.
 

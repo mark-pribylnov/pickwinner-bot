@@ -3,11 +3,15 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import type { Pool } from "pg";
 import {
+  activatePrize,
   activateTitle,
   closePool,
   countWins,
   createPool,
+  deletePrize,
   ensureActivePrize,
+  ensureNewGroupPrize,
+  findPrizeByKey,
   getActivePrize,
   getPick,
   importTotals,
@@ -15,6 +19,7 @@ import {
   listPrizes,
   migrate,
   migrateChat,
+  reviveDefaultPrize,
   registerPlayer,
   setRegistered,
   tryRecordWin,
@@ -323,4 +328,131 @@ test("two creates of the same match key leave one active prize", async () => {
   assert.equal(left.id, right.id);
   assert.equal((await listPrizes(pool, chatId)).length, 1);
   assert.equal((await getActivePrize(pool, chatId))?.id, left.id);
+});
+
+test("migrate adds deleted_at on prizes", async () => {
+  const column = await pool.query<{ data_type: string; is_nullable: string }>(
+    `SELECT data_type, is_nullable FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = 'prizes' AND column_name = 'deleted_at'`,
+  );
+  assert.equal(column.rows[0]?.data_type, "timestamp with time zone");
+  assert.equal(column.rows[0]?.is_nullable, "YES");
+});
+
+test("deleting a prize keeps the row and its wins and the counts skip them until restore", async () => {
+  const chatId = randomUUID();
+  await registerPlayer(pool, { chatId, userId: "1", username: "alex", firstName: "Alex" });
+  const prize = await ensureActivePrize(pool, chatId);
+  assert.equal(await tryRecordWin(pool, chatId, prize.id, "2026-11-24", "1"), "recorded");
+  const before = await pool.query<{ last_used_at: Date }>(`SELECT last_used_at FROM prizes WHERE id = $1`, [prize.id]);
+
+  assert.deepEqual(await deletePrize(pool, chatId, prize.id), { status: "deleted", title: "Пидор дня" });
+
+  const stored = await pool.query<{ deleted_at: Date | null; last_used_at: Date; n: number }>(
+    `SELECT deleted_at, last_used_at, (SELECT COUNT(*)::int FROM picks WHERE prize_id = $1) AS n FROM prizes WHERE id = $1`,
+    [prize.id],
+  );
+  assert.ok(stored.rows[0]?.deleted_at);
+  assert.equal(stored.rows[0]?.last_used_at.toISOString(), before.rows[0]?.last_used_at.toISOString());
+  assert.equal(stored.rows[0]?.n, 1);
+  assert.equal(await getActivePrize(pool, chatId), null);
+  assert.deepEqual(await listPrizes(pool, chatId), []);
+  assert.equal((await countWins(pool, chatId)).size, 0);
+  assert.equal((await countWins(pool, chatId, { prizeId: prize.id })).size, 0);
+  assert.deepEqual(await getPick(pool, chatId, prize.id, "2026-11-24"), { userId: "1" });
+
+  assert.deepEqual(await deletePrize(pool, chatId, prize.id), { status: "missing" });
+  assert.deepEqual(await deletePrize(pool, randomUUID(), prize.id), { status: "missing" });
+  const still = await pool.query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM prizes WHERE id = $1`, [prize.id]);
+  assert.equal(still.rows[0]?.n, 1);
+
+  const restored = await activateTitle(pool, chatId, "  пидор   дня ");
+  if (!restored.ok) throw new Error("restore failed");
+  assert.equal(restored.id, prize.id);
+  assert.equal(restored.title, "Пидор дня");
+  assert.equal((await countWins(pool, chatId)).get("1"), 1);
+  assert.equal((await getActivePrize(pool, chatId))?.id, prize.id);
+  const found = await findPrizeByKey(pool, chatId, "пидор дня");
+  assert.deepEqual(found, { id: prize.id, title: "Пидор дня", deleted: false });
+});
+
+test("deleting a prize that is not active leaves the active prize", async () => {
+  const chatId = randomUUID();
+  const day = await ensureActivePrize(pool, chatId);
+  const cat = await activateTitle(pool, chatId, "Кот");
+  if (!cat.ok) throw new Error("prize was not created");
+  assert.deepEqual(await deletePrize(pool, chatId, day.id), { status: "deleted", title: "Пидор дня" });
+  assert.equal((await getActivePrize(pool, chatId))?.id, cat.id);
+  assert.deepEqual((await listPrizes(pool, chatId)).map((prize) => prize.title), ["Кот"]);
+});
+
+test("a new group gets one default prize and a later call does not clear deleted_at", async () => {
+  const chatId = randomUUID();
+  await ensureNewGroupPrize(pool, chatId);
+  const first = await getActivePrize(pool, chatId);
+  if (!first) throw new Error("missing prize");
+  assert.equal(first.title, "Пидор дня");
+  await ensureNewGroupPrize(pool, chatId);
+  assert.equal((await listPrizes(pool, chatId)).length, 1);
+  await deletePrize(pool, chatId, first.id);
+  await ensureNewGroupPrize(pool, chatId);
+  assert.equal(await getActivePrize(pool, chatId), null);
+  const row = await pool.query<{ deleted_at: Date | null }>(`SELECT deleted_at FROM prizes WHERE id = $1`, [first.id]);
+  assert.ok(row.rows[0]?.deleted_at);
+});
+
+test("reviving brings back the same default prize and leaves another title deleted", async () => {
+  const chatId = randomUUID();
+  await registerPlayer(pool, { chatId, userId: "1", username: "alex", firstName: "Alex" });
+  const day = await ensureActivePrize(pool, chatId);
+  const cat = await activateTitle(pool, chatId, "Кот");
+  if (!cat.ok) throw new Error("prize was not created");
+  assert.equal(await tryRecordWin(pool, chatId, day.id, "2026-11-24", "1"), "recorded");
+  const before = await pool.query<{ last_used_at: Date }>(`SELECT last_used_at FROM prizes WHERE id = $1`, [day.id]);
+  await deletePrize(pool, chatId, day.id);
+  await deletePrize(pool, chatId, cat.id);
+  assert.equal((await countWins(pool, chatId)).size, 0);
+
+  await reviveDefaultPrize(pool, chatId);
+
+  assert.equal((await getActivePrize(pool, chatId))?.id, day.id);
+  assert.deepEqual((await listPrizes(pool, chatId)).map((prize) => prize.title), ["Пидор дня"]);
+  assert.equal((await countWins(pool, chatId)).get("1"), 1);
+  const after = await pool.query<{ last_used_at: Date }>(`SELECT last_used_at FROM prizes WHERE id = $1`, [day.id]);
+  assert.equal(after.rows[0]?.last_used_at.toISOString(), before.rows[0]?.last_used_at.toISOString());
+  const hidden = await findPrizeByKey(pool, chatId, "кот");
+  assert.equal(hidden?.deleted, true);
+  assert.equal(hidden?.id, cat.id);
+
+  await deletePrize(pool, chatId, day.id);
+  await activateTitle(pool, chatId, "Кот");
+  await reviveDefaultPrize(pool, chatId);
+  assert.equal((await getActivePrize(pool, chatId))?.title, "Кот");
+  assert.equal((await findPrizeByKey(pool, chatId, "пидор дня"))?.deleted, true);
+});
+
+test("activatePrize restores a deleted prize from this group", async () => {
+  const chatId = randomUUID();
+  const day = await ensureActivePrize(pool, chatId);
+  await activateTitle(pool, chatId, "Кот");
+  await deletePrize(pool, chatId, day.id);
+  assert.deepEqual(await activatePrize(pool, chatId, day.id), { status: "active", title: "Пидор дня" });
+  assert.equal((await getActivePrize(pool, chatId))?.id, day.id);
+  assert.equal((await findPrizeByKey(pool, chatId, "пидор дня"))?.deleted, false);
+});
+
+test("a group id change moves deleted_at with the prize", async () => {
+  const fromChat = randomUUID();
+  const toChat = randomUUID();
+  const prize = await ensureActivePrize(pool, fromChat);
+  await deletePrize(pool, fromChat, prize.id);
+  await migrateChat(pool, fromChat, toChat);
+  const moved = await pool.query<{ chat_id: string; deleted_at: Date | null }>(
+    `SELECT chat_id, deleted_at FROM prizes WHERE id = $1`,
+    [prize.id],
+  );
+  assert.equal(moved.rows[0]?.chat_id, toChat);
+  assert.ok(moved.rows[0]?.deleted_at);
+  assert.deepEqual(await listPrizes(pool, toChat), []);
+  assert.deepEqual(await listPrizes(pool, fromChat), []);
 });

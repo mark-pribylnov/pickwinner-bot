@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { maintenanceMessage, resultLine, ru } from "../src/copy.js";
+import { deletePrizeQuestion, deletedPrizeLine, maintenanceMessage, noPrizeMenuText, resultLine, ru } from "../src/copy.js";
 
 test("russian copy matches the spec", () => {
   assert.equal(ru.registered, "Вы в игре.");
@@ -43,6 +43,15 @@ test("russian copy matches the spec", () => {
     resultLine("Пидор дня", "mark_pribylnov"),
     "Согласно моей информации, по результатам сегодняшнего розыгрыша «Пидор дня» — mark_pribylnov!",
   );
+  assert.equal(ru.choosePrize, "Сначала выберите приз: /pwprize");
+  assert.equal(ru.allPrizes, "Все призы");
+  assert.equal(ru.noPrizeChosen, "Приз не выбран.");
+  assert.equal(ru.back, "Назад");
+  assert.equal(ru.deletePrize, "Удалить");
+  assert.equal(ru.deletePrizeNote, "Этот приз будет также удалён из статистики.");
+  assert.equal(deletedPrizeLine("Кот"), "Приз удалён: Кот");
+  assert.equal(deletePrizeQuestion("Кот"), "Удалить приз «Кот»?");
+  assert.equal(noPrizeMenuText(), "Приз не выбран.\nПоследние призы:");
 });
 
 test("the maintenance spoiler starts at или", () => {

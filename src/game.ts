@@ -1,17 +1,18 @@
 import type { Pool } from "pg";
-import { activePrizeLine, prizeMenuText, resultLine, ru } from "./copy.js";
+import { activePrizeLine, noPrizeMenuText, prizeMenuText, resultLine, ru } from "./copy.js";
 import { gameDate, gameYear } from "./dates.js";
 import {
   activatePrize,
   activateTitle,
   countWins,
-  ensureActivePrize,
+  ensureNewGroupPrize,
   getActivePrize,
   getPick,
   listPlayers,
   listPrizes,
   type PlayerRow,
   registerPlayer,
+  reviveDefaultPrize,
   setRegistered,
   tryRecordWin,
   updateProfile,
@@ -20,7 +21,7 @@ import { logFailure } from "./failure.js";
 import { reconcileRegistered, type MemberView } from "./members.js";
 import { plainName } from "./names.js";
 import { decidePlay } from "./play.js";
-import { buttonLabel, prizeLink, titleIssue } from "./prize.js";
+import { buttonLabel, prizeLink, prizeListLink, titleIssue } from "./prize.js";
 import { keyboardReply, textReply, type Reply } from "./reply.js";
 import { buildSkit, scripts } from "./scripts.js";
 import { allTimeHeader, emptyBoard, formatBoard, meLine, sublimeHeader, sublimeNote, totalHeader, yearHeader } from "./stats.js";
@@ -34,7 +35,7 @@ export type Actor = {
 
 export async function register(pool: Pool, actor: Actor): Promise<Reply> {
   const result = await registerPlayer(pool, actor);
-  await ensureActivePrize(pool, actor.chatId);
+  await ensureNewGroupPrize(pool, actor.chatId);
   return textReply(result === "already" ? ru.alreadyRegistered : ru.registered);
 }
 
@@ -50,9 +51,12 @@ export async function play(
 ): Promise<Reply> {
   await updateProfile(pool, actor);
   await reconcileRegistered(pool, actor.chatId, opts.lookup);
-  const prize = await ensureActivePrize(pool, actor.chatId);
+  await preparePrizes(pool, actor.chatId);
   const players = await listPlayers(pool, actor.chatId);
   const sender = players.find((player) => player.userId === actor.userId);
+  if (sender?.registered !== true) return textReply(ru.registerBeforePlay);
+  const prize = await getActivePrize(pool, actor.chatId);
+  if (!prize) return textReply(ru.choosePrize);
   const registered = players
     .filter((player) => player.registered)
     .sort((left, right) => left.userId.localeCompare(right.userId));
@@ -99,16 +103,22 @@ export async function allTimeStats(pool: Pool, actor: Actor): Promise<Reply> {
 }
 
 export async function totalStats(pool: Pool, actor: Actor): Promise<Reply> {
-  const board = await openBoard(pool, actor);
-  if (!board.ok) return textReply(board.text);
+  await updateProfile(pool, actor);
+  await preparePrizes(pool, actor.chatId);
+  const players = await listPlayers(pool, actor.chatId);
+  const empty = emptyBoard(players);
+  if (empty) return textReply(empty);
   const counts = await countWins(pool, actor.chatId);
-  return textReply(renderBoard(totalHeader, board, counts));
+  const participants = players.filter((player) => player.registered).length;
+  return textReply(renderBoard(totalHeader, { players, participants }, counts));
 }
 
 export async function meStats(pool: Pool, actor: Actor): Promise<Reply> {
   await updateProfile(pool, actor);
-  const prize = await ensureActivePrize(pool, actor.chatId);
+  await preparePrizes(pool, actor.chatId);
   const players = await listPlayers(pool, actor.chatId);
+  const prize = await getActivePrize(pool, actor.chatId);
+  if (!prize) return textReply(players.some((player) => player.registered) ? ru.choosePrize : ru.noOneRegistered);
   const self = players.find((player) => player.userId === actor.userId);
   const prizeCounts = await countWins(pool, actor.chatId, { prizeId: prize.id });
   const totalCounts = await countWins(pool, actor.chatId);
@@ -150,20 +160,24 @@ async function openBoard(
   | { ok: true; prize: { id: string; title: string }; players: PlayerRow[]; participants: number }
 > {
   await updateProfile(pool, actor);
-  await ensureActivePrize(pool, actor.chatId);
+  await preparePrizes(pool, actor.chatId);
   const players = await listPlayers(pool, actor.chatId);
   const empty = emptyBoard(players);
   if (empty) return { ok: false, text: empty };
   const prize = await getActivePrize(pool, actor.chatId);
-  if (!prize) throw new Error("active prize is missing");
+  if (!prize) return { ok: false, text: players.some((player) => player.registered) ? ru.choosePrize : ru.noOneRegistered };
   const participants = players.filter((player) => player.registered).length;
   return { ok: true, prize, players, participants };
 }
 
 export async function prizeCommand(pool: Pool, actor: Actor, raw: string, botUsername: string): Promise<Reply> {
   await updateProfile(pool, actor);
+  await reviveDefaultPrize(pool, actor.chatId);
   if (!(await isRegistered(pool, actor))) return textReply(ru.registerBeforePlay);
-  if (titleIssue(raw) === "empty") return showPrizes(pool, actor, botUsername);
+  if (titleIssue(raw) === "empty") {
+    await ensureNewGroupPrize(pool, actor.chatId);
+    return showPrizes(pool, actor, botUsername);
+  }
   if (titleIssue(raw) === "too_long") return textReply(ru.prizeTooLong);
   const saved = await activateTitle(pool, actor.chatId, raw);
   if (!saved.ok) return textReply(ru.prizeTooLong);
@@ -191,14 +205,20 @@ export async function choosePrize(
 }
 
 async function showPrizes(pool: Pool, actor: Actor, botUsername: string): Promise<Reply> {
-  const prize = await ensureActivePrize(pool, actor.chatId);
+  const prize = await getActivePrize(pool, actor.chatId);
   const recent = (await listPrizes(pool, actor.chatId)).slice(0, 8);
-  return keyboardReply(prizeMenuText(prize.title), [
+  return keyboardReply(prize ? prizeMenuText(prize.title) : noPrizeMenuText(), [
     ...recent.map((item, index) => [
       { text: buttonLabel(item.title, index + 1), callbackData: `prize:${item.id}` },
     ]),
     [{ text: ru.findOrCreate, url: prizeLink(botUsername, actor.chatId) }],
+    [{ text: ru.allPrizes, url: prizeListLink(botUsername, actor.chatId) }],
   ]);
+}
+
+async function preparePrizes(pool: Pool, chatId: string): Promise<void> {
+  await reviveDefaultPrize(pool, chatId);
+  await ensureNewGroupPrize(pool, chatId);
 }
 
 async function isRegistered(pool: Pool, actor: Actor): Promise<boolean> {
