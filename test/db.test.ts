@@ -478,6 +478,31 @@ test("startup does not insert Человек дня 🌟 into a group that alrea
   assert.equal((await getActivePrize(pool, chatId))?.id, saved.id);
 });
 
+test("startup does not add Пидор дня to a group that already has a prize", async () => {
+  const starred = randomUUID();
+  const cat = randomUUID();
+  await registerPlayer(pool, { chatId: starred, userId: "1", username: "alex", firstName: "Alex" });
+  await registerPlayer(pool, { chatId: cat, userId: "1", username: "alex", firstName: "Alex" });
+  const star = await activateTitle(pool, starred, "Человек дня 🌟");
+  const kitty = await activateTitle(pool, cat, "Кот");
+  if (!star.ok || !kitty.ok) throw new Error("create failed");
+
+  await migrate(pool);
+
+  const starTitles = await pool.query<{ title: string }>(
+    `SELECT title FROM prizes WHERE chat_id = $1 ORDER BY title`,
+    [starred],
+  );
+  const catTitles = await pool.query<{ title: string }>(
+    `SELECT title FROM prizes WHERE chat_id = $1 ORDER BY title`,
+    [cat],
+  );
+  assert.deepEqual(starTitles.rows.map((row) => row.title), ["Человек дня 🌟"]);
+  assert.deepEqual(catTitles.rows.map((row) => row.title), ["Кот"]);
+  assert.equal((await getActivePrize(pool, starred))?.id, star.id);
+  assert.equal((await getActivePrize(pool, cat))?.id, kitty.id);
+});
+
 test("reviving after Пидор дня was the last prize inserts Человек дня 🌟 and leaves Пидор дня deleted", async () => {
   const chatId = randomUUID();
   await registerPlayer(pool, { chatId, userId: "1", username: "alex", firstName: "Alex" });

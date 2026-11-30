@@ -122,6 +122,13 @@ export async function migrate(pool: pg.Pool): Promise<void> {
        UNION
        SELECT chat_id FROM picks
      ) AS chats
+     WHERE NOT EXISTS (
+       SELECT 1 FROM prizes WHERE prizes.chat_id = chats.chat_id
+     )
+     OR EXISTS (
+       SELECT 1 FROM picks
+       WHERE picks.chat_id = chats.chat_id AND picks.prize_id IS NULL
+     )
      ON CONFLICT (chat_id, match_key) DO NOTHING`,
     [backfillTitle, backfillKey],
   );
@@ -136,7 +143,8 @@ export async function migrate(pool: pg.Pool): Promise<void> {
   );
   await pool.query(
     `INSERT INTO active_prizes (chat_id, prize_id)
-     SELECT chat_id, id FROM prizes WHERE match_key = $1
+     SELECT chat_id, id FROM prizes
+     WHERE match_key = $1 AND deleted_at IS NULL
      ON CONFLICT (chat_id) DO NOTHING`,
     [backfillKey],
   );
