@@ -240,6 +240,8 @@ These are the limits if many groups play at once:
 
 `/stats` and `/all` are a top 10, so a huge roster does not make the stats message too long for Telegram. The slow command is `/play`, because of the membership checks.
 
+The backlog map of these limits, including whether the free Neon and Cloud Run allowances hold a rush, is `docs/superpowers/specs/2026-12-01-viral-capacity-design.md`. That note leaves this setup as it is.
+
 
 One draw per prize per Moscow day (UTC+3). The day rolls at midnight Moscow, and `/rules` says so. The first `/play` of the day for the active prize runs the draw. A later `/play` for that prize repeats the winner. Another prize can still be drawn the same day. A person who leaves and comes back keeps their wins and sends `/reg` again.
 

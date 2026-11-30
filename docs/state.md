@@ -2,7 +2,7 @@
 
 This file is the current picture of the app. Update it in the same change as any behavior change. The rule is in `AGENTS.md`.
 
-A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md` is what the first bot was built from. `2026-11-27-replace-sublime-design.md` is built. It replaced the English commands with the Russian draw. `docs/superpowers/plans/2026-11-27-replace-sublime.md` is the build log for that work. It still shows the old `/pidor` command names. Do not copy commands from it. The names in this file are the ones the bot uses. `2026-11-30-prizes-design.md` is built. `2026-11-30-prize-screen-theme-design.md` is built. `2026-12-01-delete-prize-design.md` is built. `2026-12-01-default-prize-design.md` is approved and not built.
+A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md` is what the first bot was built from. `2026-11-27-replace-sublime-design.md` is built. It replaced the English commands with the Russian draw. `docs/superpowers/plans/2026-11-27-replace-sublime.md` is the build log for that work. It still shows the old `/pidor` command names. Do not copy commands from it. The names in this file are the ones the bot uses. `2026-11-30-prizes-design.md` is built. `2026-11-30-prize-screen-theme-design.md` is built. `2026-12-01-delete-prize-design.md` is built. `2026-12-01-default-prize-design.md` is approved and not built. `2026-12-01-viral-capacity-design.md` is a backlog map of the limits under many groups. It chooses no size and no fix, and it is not a build.
 
 ## Has
 
@@ -31,7 +31,7 @@ A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md`
 - A key-value store, a notebook, or game releases.
 - A second bot token.
 - Access to every group message. BotFather privacy stays **Enable**. The member list must not say **имеет доступ к сообщениям**. The bot is not made a group admin to bypass that.
-- An allowlist of groups. Every group that adds the bot plays, with its own roster and scores. What gets tight under a rush of groups is in `docs/hosting.md` under **Many groups**: one token, two Cloud Run instances, the skit holding the webhook request, and Neon's connection limit.
+- An allowlist of groups. Every group that adds the bot plays, with its own roster and scores. What gets tight under a rush of groups is in `docs/hosting.md` under **Many groups**: one token, two Cloud Run instances, the skit holding the webhook request, and Neon's connection limit. The backlog map of those limits, including the free Neon and Cloud Run allowances, is `docs/superpowers/specs/2026-12-01-viral-capacity-design.md`.
 
 ## Planned
 
@@ -41,3 +41,4 @@ A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md`
 - While a player types a prize name, deleted prizes are suggested, look different from live prizes, and have a restore control. Not designed yet.
 - A prize records who deleted it, and players can see that. Not designed yet.
 - A separate roster per prize. Named in `docs/superpowers/specs/2026-11-30-prizes-design.md`. Not designed yet.
+- Many groups at once. The limits that exist today are written down, including Neon’s free allowance and the Cloud Run free allowance. The number of groups, which limits to change, and what the bot should do when it hits one are still open. Spec: `docs/superpowers/specs/2026-12-01-viral-capacity-design.md`.
