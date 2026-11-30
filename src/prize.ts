@@ -44,8 +44,11 @@ function searchFold(value: string): string {
   return matchKey(displayTitle(value)).replace(/-/g, " ").replace(/\s+/g, " ");
 }
 
-export function buttonLabel(title: string): string {
-  return title.length <= BUTTON_UNITS ? title : title.slice(0, BUTTON_UNITS);
+export function buttonLabel(title: string, number: number): string {
+  const prefix = `${number}. `;
+  const room = BUTTON_UNITS - prefix.length;
+  const body = title.length <= room ? title : title.slice(0, room);
+  return `${prefix}${body}`;
 }
 
 export function prizeToken(chatId: string): string {

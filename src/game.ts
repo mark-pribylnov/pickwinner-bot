@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import { activePrizeLine, resultLine, ru } from "./copy.js";
+import { activePrizeLine, prizeMenuText, resultLine, ru } from "./copy.js";
 import { gameDate, gameYear } from "./dates.js";
 import {
   activatePrize,
@@ -193,8 +193,10 @@ export async function choosePrize(
 async function showPrizes(pool: Pool, actor: Actor, botUsername: string): Promise<Reply> {
   const prize = await ensureActivePrize(pool, actor.chatId);
   const recent = (await listPrizes(pool, actor.chatId)).slice(0, 8);
-  return keyboardReply(activePrizeLine(prize.title), [
-    ...recent.map((item) => [{ text: buttonLabel(item.title), callbackData: `prize:${item.id}` }]),
+  return keyboardReply(prizeMenuText(prize.title), [
+    ...recent.map((item, index) => [
+      { text: buttonLabel(item.title, index + 1), callbackData: `prize:${item.id}` },
+    ]),
     [{ text: ru.findOrCreate, url: prizeLink(botUsername, actor.chatId) }],
   ]);
 }

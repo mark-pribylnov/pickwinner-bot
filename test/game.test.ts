@@ -412,10 +412,13 @@ test("the prize menu names the active prize and links to the full-height screen"
   const menu = await prizeCommand(pool, alex, "   ", "pickwinner_bot");
   assert.equal(menu.kind, "keyboard");
   if (menu.kind === "keyboard") {
-    assert.match(menu.text, /^Активный приз: /);
+    assert.equal(menu.text, `Активный приз: ${"Я".repeat(80)}\nПоследние призы:`);
     const buttons = menu.rows.flat();
     const callbacks = buttons.filter((button) => "callbackData" in button);
-    assert.equal(callbacks.length, 2);
+    assert.deepEqual(
+      callbacks.map((button) => button.text),
+      [`1. ${"Я".repeat(61)}`, "2. Пидор дня"],
+    );
     assert.ok(callbacks.every((button) => button.text.length <= 64));
     const link = buttons.at(-1);
     assert.ok(link && "url" in link);

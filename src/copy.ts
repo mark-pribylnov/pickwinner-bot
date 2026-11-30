@@ -55,6 +55,10 @@ export function activePrizeLine(title: string): string {
   return `Активный приз: ${title}`;
 }
 
+export function prizeMenuText(title: string): string {
+  return `${activePrizeLine(title)}\nПоследние призы:`;
+}
+
 export function currentPrizeLine(title: string): string {
   return `Сейчас: ${title}`;
 }
