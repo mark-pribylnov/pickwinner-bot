@@ -94,12 +94,12 @@ test("the sender can win, and a second draw the same day names them", async () =
   const second = await play(pool, sam, { now, randomIndex: () => 0, scriptIndex: () => 3, lookup });
   assert.deepEqual(
     second,
-    textReply("Согласно моей информации, по результатам сегодняшнего розыгрыша «Пидор дня» — alex!"),
+    textReply("Согласно моей информации, по результатам сегодняшнего розыгрыша «Человек дня 🌟» — alex!"),
   );
   const players = new Map((await listPlayers(pool, chatId)).map((player) => [player.userId, player]));
   assert.equal(players.get("1")?.score, 0);
   assert.equal(players.get("2")?.score, 0);
-  if (first.kind === "skit") assert.equal(first.reveal, "Пидор дня — @alex");
+  if (first.kind === "skit") assert.equal(first.reveal, "Человек дня 🌟 — @alex");
 });
 
 test("the game day turns over at Moscow midnight", async () => {
@@ -185,7 +185,7 @@ test("regular stats count only this bot's picks", async () => {
     assert.doesNotMatch(all.text, /146|147/);
   }
   if (mine.kind === "text") {
-    assert.equal(mine.text, "@mark_pribylnov, «Пидор дня» — 1 раз.\nПо всем призам вместе — 1 раз.");
+    assert.equal(mine.text, "@mark_pribylnov, «Человек дня 🌟» — 1 раз.\nПо всем призам вместе — 1 раз.");
   }
 });
 
@@ -229,7 +229,7 @@ test("a leaver stays on the board and an empty chat does not", async () => {
   const empty = await meStats(pool, actor);
   assert.equal(empty.kind, "text");
   if (empty.kind === "text") {
-    assert.equal(empty.text, "@nobody, «Пидор дня» — 0 раз.\nПо всем призам вместе — 0 раз.");
+    assert.equal(empty.text, "@nobody, «Человек дня 🌟» — 0 раз.\nПо всем призам вместе — 0 раз.");
   }
   const noRows = await yearStats(pool, actor, new Date("2026-11-24T12:00:00.000Z"));
   assert.equal(noRows.kind, "text");
@@ -262,7 +262,7 @@ test("a leaver with a pick this Moscow year is on the year board", async () => {
   if (board.kind === "text") {
     assert.match(board.text, /1\. sam — 1 раз\(а\)/);
     assert.match(board.text, /Всего участников — 1/);
-    assert.match(board.text, /^Топ-10 за текущий год — Пидор дня:/);
+    assert.match(board.text, /^Топ-10 за текущий год — Человек дня 🌟:/);
   }
 });
 
@@ -309,7 +309,7 @@ test("two simultaneous draws for one prize produce one win", async () => {
   assert.equal(skits.length, 1);
   assert.equal(lines.length, 1);
   if (lines[0]?.kind === "text") {
-    assert.equal(lines[0].text, "Согласно моей информации, по результатам сегодняшнего розыгрыша «Пидор дня» — alex!");
+    assert.equal(lines[0].text, "Согласно моей информации, по результатам сегодняшнего розыгрыша «Человек дня 🌟» — alex!");
   }
   const wins = await pool.query(`SELECT COUNT(*)::int AS n FROM picks WHERE chat_id = $1`, [chatId]);
   assert.equal(wins.rows[0]?.n, 1);
@@ -351,10 +351,10 @@ test("stats stay on the active prize and the total adds every prize except subli
     assert.match(old.text, /alex — 146 раз/);
     assert.equal(mine.text, "@alex, «Кот» — 0 раз.\nПо всем призам вместе — 1 раз.");
   }
-  await prizeCommand(pool, alex, "пидор   дня", "pickwinner_bot");
+  await prizeCommand(pool, alex, "человек   дня 🌟", "pickwinner_bot");
   const back = await allTimeStats(pool, alex);
   if (back.kind === "text") {
-    assert.match(back.text, /Топ-10 за всё время — Пидор дня:/);
+    assert.match(back.text, /Топ-10 за всё время — Человек дня 🌟:/);
     assert.match(back.text, /alex — 1 раз/);
     assert.doesNotMatch(back.text, /sam/);
   }
@@ -368,7 +368,7 @@ test("a prize with players and no wins shows the header and the participant line
   const board = await yearStats(pool, alex, new Date("2026-11-24T12:00:00.000Z"));
   assert.equal(board.kind, "text");
   if (board.kind === "text") {
-    assert.equal(board.text, "Топ-10 за текущий год — Пидор дня:\n\nВсего участников — 2");
+    assert.equal(board.text, "Топ-10 за текущий год — Человек дня 🌟:\n\nВсего участников — 2");
   }
 });
 
@@ -417,7 +417,7 @@ test("the prize menu names the active prize and links to the full-height screen"
     const callbacks = buttons.filter((button) => "callbackData" in button);
     assert.deepEqual(
       callbacks.map((button) => button.text),
-      [`1. ${"Я".repeat(61)}`, "2. Пидор дня"],
+      [`1. ${"Я".repeat(61)}`, "2. Человек дня 🌟"],
     );
     assert.ok(callbacks.every((button) => button.text.length <= 64));
     const links = buttons.filter((button) => "url" in button);
@@ -471,11 +471,11 @@ test("deleting the active prize while others remain leaves none chosen", async (
   if (!cat) throw new Error("missing prize");
   assert.equal(await tryRecordWin(pool, chatId, cat.id, "2026-11-21", "2"), "recorded");
 
-  assert.deepEqual(await deletePrize(pool, chatId, day.id), { status: "deleted", title: "Пидор дня" });
+  assert.deepEqual(await deletePrize(pool, chatId, day.id), { status: "deleted", title: "Человек дня 🌟" });
   assert.equal((await getActivePrize(pool, chatId))?.id, cat.id);
 
-  assert.deepEqual(await prizeCommand(pool, alex, "пидор дня", "pickwinner_bot"), textReply("Активный приз: Пидор дня"));
-  assert.deepEqual(await deletePrize(pool, chatId, day.id), { status: "deleted", title: "Пидор дня" });
+  assert.deepEqual(await prizeCommand(pool, alex, "человек дня 🌟", "pickwinner_bot"), textReply("Активный приз: Человек дня 🌟"));
+  assert.deepEqual(await deletePrize(pool, chatId, day.id), { status: "deleted", title: "Человек дня 🌟" });
   assert.equal(await getActivePrize(pool, chatId), null);
   assert.deepEqual((await listPrizes(pool, chatId)).map((prize) => prize.title), ["Кот"]);
 
@@ -503,7 +503,7 @@ test("deleting the active prize while others remain leaves none chosen", async (
   }
 });
 
-test("the next command after the last live prize brings the same Пидор дня back", async () => {
+test("the next command after the last live prize brings the same Человек дня 🌟 back", async () => {
   const chatId = randomUUID();
   const alex = { chatId, userId: "1", username: "alex", firstName: "Alex" };
   const sam = { chatId, userId: "2", username: "sam", firstName: "Sam" };
@@ -512,7 +512,7 @@ test("the next command after the last live prize brings the same Пидор дн
   const day = await getActivePrize(pool, chatId);
   if (!day) throw new Error("missing prize");
   assert.equal(await tryRecordWin(pool, chatId, day.id, "2026-11-20", "1"), "recorded");
-  assert.deepEqual(await deletePrize(pool, chatId, day.id), { status: "deleted", title: "Пидор дня" });
+  assert.deepEqual(await deletePrize(pool, chatId, day.id), { status: "deleted", title: "Человек дня 🌟" });
   assert.equal(await getActivePrize(pool, chatId), null);
   assert.deepEqual(await listPrizes(pool, chatId), []);
 
@@ -522,7 +522,7 @@ test("the next command after the last live prize brings the same Пидор дн
 
   const drawn = await play(pool, alex, drawOpts(0));
   assert.equal(drawn.kind, "skit");
-  if (drawn.kind === "skit") assert.match(drawn.reveal, /Пидор дня/);
+  if (drawn.kind === "skit") assert.match(drawn.reveal, /Человек дня 🌟/);
   const wins = await pool.query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM picks WHERE chat_id = $1 AND prize_id = $2`, [
     chatId,
     day.id,
@@ -538,9 +538,9 @@ test("naming a deleted prize restores that same row", async () => {
   if (!day) throw new Error("missing prize");
   await prizeCommand(pool, alex, "Кот", "pickwinner_bot");
   await deletePrize(pool, chatId, day.id);
-  assert.deepEqual(await prizeCommand(pool, alex, "  ПИДОР   ДНЯ ", "pickwinner_bot"), textReply("Активный приз: Пидор дня"));
+  assert.deepEqual(await prizeCommand(pool, alex, "  ЧЕЛОВЕК   ДНЯ 🌟 ", "pickwinner_bot"), textReply("Активный приз: Человек дня 🌟"));
   assert.equal((await getActivePrize(pool, chatId))?.id, day.id);
-  assert.equal((await listPrizes(pool, chatId)).filter((prize) => prize.title === "Пидор дня").length, 1);
+  assert.equal((await listPrizes(pool, chatId)).filter((prize) => prize.title === "Человек дня 🌟").length, 1);
 });
 
 test("registering again does not bring a deleted prize back", async () => {
@@ -549,7 +549,7 @@ test("registering again does not bring a deleted prize back", async () => {
   assert.deepEqual(await register(pool, alex), textReply("Вы в игре."));
   const day = await getActivePrize(pool, chatId);
   if (!day) throw new Error("missing prize");
-  assert.equal(day.title, "Пидор дня");
+  assert.equal(day.title, "Человек дня 🌟");
   await deletePrize(pool, chatId, day.id);
   assert.deepEqual(await register(pool, alex), textReply("Эй, ты уже в игре!"));
   assert.equal(await getActivePrize(pool, chatId), null);
@@ -558,7 +558,7 @@ test("registering again does not bring a deleted prize back", async () => {
   assert.ok(stored.rows[0]?.deleted_at);
 });
 
-test("the next prize menu after the last custom prize brings Пидор дня back", async () => {
+test("the next prize menu after the last custom prize brings Человек дня 🌟 back", async () => {
   const chatId = randomUUID();
   const alex = { chatId, userId: "1", username: "alex", firstName: "Alex" };
   await register(pool, alex);
@@ -574,16 +574,36 @@ test("the next prize menu after the last custom prize brings Пидор дня b
 
   const menu = await prizeCommand(pool, alex, "", "pickwinner_bot");
   assert.equal(menu.kind, "keyboard");
-  if (menu.kind === "keyboard") assert.equal(menu.text, "Активный приз: Пидор дня\nПоследние призы:");
+  if (menu.kind === "keyboard") assert.equal(menu.text, "Активный приз: Человек дня 🌟\nПоследние призы:");
   assert.equal((await getActivePrize(pool, chatId))?.id, day.id);
   const hidden = await pool.query<{ deleted_at: Date | null }>(`SELECT deleted_at FROM prizes WHERE id = $1`, [cat.id]);
   assert.ok(hidden.rows[0]?.deleted_at);
   const board = await allTimeStats(pool, alex);
   assert.equal(board.kind, "text");
   if (board.kind === "text") {
-    assert.match(board.text, /Топ-10 за всё время — Пидор дня:/);
+    assert.match(board.text, /Топ-10 за всё время — Человек дня 🌟:/);
     assert.doesNotMatch(board.text, /alex/);
   }
   const total = await totalStats(pool, alex);
   if (total.kind === "text") assert.doesNotMatch(total.text, /alex/);
+});
+
+test("Человек дня without the star is a second prize", async () => {
+  const chatId = randomUUID();
+  const alex = { chatId, userId: "1", username: "alex", firstName: "Alex" };
+  await register(pool, alex);
+  const day = await getActivePrize(pool, chatId);
+  if (!day) throw new Error("missing prize");
+  assert.equal(day.title, "Человек дня 🌟");
+  assert.deepEqual(
+    await prizeCommand(pool, alex, "Человек дня", "pickwinner_bot"),
+    textReply("Активный приз: Человек дня"),
+  );
+  const stored = await pool.query<{ title: string; deleted_at: Date | null }>(
+    `SELECT title, deleted_at FROM prizes WHERE id = $1`,
+    [day.id],
+  );
+  assert.equal(stored.rows[0]?.title, "Человек дня 🌟");
+  assert.equal(stored.rows[0]?.deleted_at, null);
+  assert.equal((await listPrizes(pool, chatId)).some((prize) => prize.title === "Человек дня"), true);
 });

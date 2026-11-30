@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export const DEFAULT_TITLE = "Пидор дня";
+export const DEFAULT_TITLE = "Человек дня 🌟";
 export const MAX_TITLE_UNITS = 80;
 const BUTTON_UNITS = 64;
 
