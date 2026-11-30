@@ -2,7 +2,7 @@
 
 This file is the current picture of the app. Update it in the same change as any behavior change. The rule is in `AGENTS.md`.
 
-A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md` is what the first bot was built from. `2026-11-27-replace-sublime-design.md` is built. It replaced the English commands with the Russian draw. `docs/superpowers/plans/2026-11-27-replace-sublime.md` is the build log for that work. It still shows the old `/pidor` command names. Do not copy commands from it. The names in this file are the ones the bot uses. `2026-11-30-prizes-design.md` is built. `2026-11-30-prize-screen-theme-design.md` is built. `2026-12-01-delete-prize-design.md` is built.
+A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md` is what the first bot was built from. `2026-11-27-replace-sublime-design.md` is built. It replaced the English commands with the Russian draw. `docs/superpowers/plans/2026-11-27-replace-sublime.md` is the build log for that work. It still shows the old `/pidor` command names. Do not copy commands from it. The names in this file are the ones the bot uses. `2026-11-30-prizes-design.md` is built. `2026-11-30-prize-screen-theme-design.md` is built. `2026-12-01-delete-prize-design.md` is built. `2026-12-01-default-prize-design.md` is approved and not built.
 
 ## Has
 
@@ -35,17 +35,7 @@ A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md`
 
 ## Planned
 
-- The first win of the default prize «Пидор дня» names the winner with the picture below, and the winner's name follows the comma. Other prizes still end with `{title} — {name}`. A later `/play` the same day is unchanged. Not designed yet.
-
-```
-.∧＿∧ 
-( ･ω･｡)つ━☆・*。 
-⊂  ノ    ・゜+. 
-しーＪ   °。+ *´¨) 
-         .· ´¸.·*´¨) 
-          (¸.·´ (¸.·'* ☆ ВЖУХ И ТЫ ПИДОР,
-```
-
+- A new chat starts with «Человек дня». A chat that already has prizes keeps them, including the wins on «Пидор дня». A chat whose last prize was deleted gets «Человек дня» back. When the bot joins a group that has no prizes, it says the default is «Человек дня» and that `/prize` creates another prize. `/rules` says the same. Spec: `docs/superpowers/specs/2026-12-01-default-prize-design.md`.
 - Choosing a prize without Telegram's extra open step. The shorter screen that leaves the group visible is still the Mini App, and Telegram still asks before it opens. A picker in the message field, which is not a Mini App, is not designed yet.
 - Stats for a chosen interval: a week, a month, a year, a chosen month or year, and any from–to range. The win events in `docs/superpowers/specs/2026-11-30-prizes-design.md` are the data. The commands are not designed yet.
 - While a player types a prize name, deleted prizes are suggested, look different from live prizes, and have a restore control. Not designed yet.
