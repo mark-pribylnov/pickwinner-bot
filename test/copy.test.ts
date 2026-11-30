@@ -54,6 +54,17 @@ test("russian copy matches the spec", () => {
   assert.equal(noPrizeMenuText(), "Приз не выбран.\nПоследние призы:");
 });
 
+test("the default prize welcome is the three tutorial lines", () => {
+  assert.equal(
+    ru.defaultPrizeWelcome,
+    [
+      "Приз по умолчанию — «Человек дня 🌟».",
+      "Создать другой приз: /prize",
+      "Дальше: /reg, затем /play. Правила: /rules",
+    ].join("\n"),
+  );
+});
+
 test("the maintenance spoiler starts at или", () => {
   const message = maintenanceMessage();
   const hidden = "или спросите разработчика, когда он закончит.";

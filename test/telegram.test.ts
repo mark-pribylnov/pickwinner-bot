@@ -198,3 +198,100 @@ test("a database failure during /play is a short line and the log keeps the caus
   assert.match(logged[0] ?? "", /ECONNREFUSED/);
   assert.match(logged[0] ?? "", /SECRET/);
 });
+
+const welcomeText = [
+  "Приз по умолчанию — «Человек дня 🌟».",
+  "Создать другой приз: /prize",
+  "Дальше: /reg, затем /play. Правила: /rules",
+].join("\n");
+
+function liveBot(rowCount: number) {
+  const queries: string[] = [];
+  const pool = {
+    connect: async () => assert.fail("database should not be called"),
+    query: async (sql: string) => {
+      queries.push(sql);
+      if (/\b(insert|update|delete)\b/i.test(sql)) assert.fail(`unexpected write: ${sql}`);
+      return { rows: [], rowCount };
+    },
+  } as unknown as Pool;
+  const bot = createBot("123:abc", {
+    pool,
+    botToken: "123:abc",
+    databaseUrl: "postgres://localhost/pickwinner_test",
+    maintenance: false,
+    now: () => new Date(),
+    randomIndex: () => 0,
+    scriptIndex: () => 0,
+  });
+  bot.botInfo = {
+    id: 1,
+    is_bot: true,
+    first_name: "Bot",
+    username: "pickwinner_bot",
+    can_join_groups: true,
+    can_read_all_group_messages: false,
+    supports_inline_queries: false,
+    can_connect_to_business: false,
+    has_main_web_app: false,
+    has_topics_enabled: false,
+    allows_users_to_create_topics: false,
+  };
+  const sent: string[] = [];
+  bot.api.config.use(async (_prev, method, payload) => {
+    if (method === "sendMessage") sent.push((payload as { text: string }).text);
+    return { ok: true, result: true } as never;
+  });
+  return { bot, sent, queries };
+}
+
+function memberUpdate(id: number, oldStatus: string, newStatus: string, chatType = "supergroup") {
+  const user = { id: 1, is_bot: true, first_name: "Bot" };
+  return {
+    update_id: id,
+    my_chat_member: {
+      chat: { id: -100, type: chatType, title: "Group" },
+      from,
+      date: 0,
+      old_chat_member: { status: oldStatus, user },
+      new_chat_member: { status: newStatus, user },
+    },
+  } as never;
+}
+
+test("the bot entering a supergroup with no prize rows sends the tutorial, and again on re-entry", async () => {
+  const { bot, sent, queries } = liveBot(0);
+  await bot.handleUpdate(memberUpdate(40, "left", "member"));
+  assert.deepEqual(sent, [welcomeText]);
+  assert.equal(queries.length, 1);
+  assert.match(queries[0] ?? "", /^\s*select\b[\s\S]*\bfrom prizes\b/i);
+  await bot.handleUpdate(memberUpdate(41, "left", "member"));
+  assert.deepEqual(sent, [welcomeText, welcomeText]);
+});
+
+test("the bot made an administrator of a group from outside sends the tutorial", async () => {
+  const { bot, sent } = liveBot(0);
+  await bot.handleUpdate(memberUpdate(42, "left", "administrator", "group"));
+  assert.deepEqual(sent, [welcomeText]);
+});
+
+test("the bot entering a group that has a prize row sends nothing", async () => {
+  const { bot, sent } = liveBot(1);
+  await bot.handleUpdate(memberUpdate(43, "left", "member"));
+  assert.deepEqual(sent, []);
+});
+
+test("a promotion, a private chat, and a channel send nothing and query nothing", async () => {
+  const { bot, sent, queries } = liveBot(0);
+  await bot.handleUpdate(memberUpdate(44, "member", "administrator"));
+  await bot.handleUpdate(memberUpdate(45, "left", "member", "private"));
+  await bot.handleUpdate(memberUpdate(46, "left", "member", "channel"));
+  assert.deepEqual(sent, []);
+  assert.deepEqual(queries, []);
+});
+
+test("maintenance sends nothing when the bot enters a group", async () => {
+  const { bot, sent } = maintenanceBot();
+  await bot.handleUpdate(memberUpdate(47, "left", "member"));
+  assert.deepEqual(sent, []);
+});

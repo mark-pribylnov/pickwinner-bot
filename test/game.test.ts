@@ -5,6 +5,7 @@ import type { Pool } from "pg";
 import { closePool, createPool, deletePrize, getActivePrize, getPick, listPlayers, listPrizes, migrate, tryRecordWin } from "../src/db.js";
 import {
   allTimeStats,
+  botEntered,
   choosePrize,
   meStats,
   memberJoined,
@@ -606,4 +607,33 @@ test("Человек дня without the star is a second prize", async () => {
   assert.equal(stored.rows[0]?.title, "Человек дня 🌟");
   assert.equal(stored.rows[0]?.deleted_at, null);
   assert.equal((await listPrizes(pool, chatId)).some((prize) => prize.title === "Человек дня"), true);
+});
+
+test("the bot entering a group with no prize rows sends the tutorial and inserts nothing", async () => {
+  const chatId = randomUUID();
+  const welcome = [
+    "Приз по умолчанию — «Человек дня 🌟».",
+    "Создать другой приз: /prize",
+    "Дальше: /reg, затем /play. Правила: /rules",
+  ].join("\n");
+  assert.deepEqual(await botEntered(pool, chatId), textReply(welcome));
+  const count = await pool.query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM prizes WHERE chat_id = $1`, [chatId]);
+  assert.equal(count.rows[0]?.n, 0);
+  assert.deepEqual(await register(pool, { chatId, userId: "1", username: "alex", firstName: "Alex" }), textReply("Вы в игре."));
+  assert.equal((await getActivePrize(pool, chatId))?.title, "Человек дня 🌟");
+  assert.deepEqual(
+    await register(pool, { chatId, userId: "1", username: "alex", firstName: "Alex" }),
+    textReply("Эй, ты уже в игре!"),
+  );
+});
+
+test("a deleted prize row suppresses the tutorial and inserts nothing", async () => {
+  const chatId = randomUUID();
+  await register(pool, { chatId, userId: "1", username: "alex", firstName: "Alex" });
+  const day = await getActivePrize(pool, chatId);
+  if (!day) throw new Error("missing prize");
+  await deletePrize(pool, chatId, day.id);
+  assert.equal(await botEntered(pool, chatId), null);
+  const count = await pool.query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM prizes WHERE chat_id = $1`, [chatId]);
+  assert.equal(count.rows[0]?.n, 1);
 });

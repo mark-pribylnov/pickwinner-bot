@@ -620,9 +620,13 @@ export async function deletePrize(
   });
 }
 
-export async function ensureNewGroupPrize(pool: pg.Pool, chatId: string): Promise<void> {
+export async function hasPrizeRow(pool: pg.Pool, chatId: string): Promise<boolean> {
   const existing = await pool.query(`SELECT 1 FROM prizes WHERE chat_id = $1 LIMIT 1`, [chatId]);
-  if ((existing.rowCount ?? 0) > 0) return;
+  return (existing.rowCount ?? 0) > 0;
+}
+
+export async function ensureNewGroupPrize(pool: pg.Pool, chatId: string): Promise<void> {
+  if (await hasPrizeRow(pool, chatId)) return;
   await ensureActivePrize(pool, chatId);
 }
 

@@ -8,6 +8,7 @@ import {
   ensureNewGroupPrize,
   getActivePrize,
   getPick,
+  hasPrizeRow,
   listPlayers,
   listPrizes,
   type PlayerRow,
@@ -32,6 +33,11 @@ export type Actor = {
   username: string;
   firstName: string;
 };
+
+export async function botEntered(pool: Pool, chatId: string): Promise<Reply | null> {
+  if (await hasPrizeRow(pool, chatId)) return null;
+  return textReply(ru.defaultPrizeWelcome);
+}
 
 export async function register(pool: Pool, actor: Actor): Promise<Reply> {
   const result = await registerPlayer(pool, actor);

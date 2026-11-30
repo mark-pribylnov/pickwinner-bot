@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { maintenanceMessage, ru } from "../src/copy.js";
 import { textReply } from "../src/reply.js";
-import { dispatch, isGroupChat, route, type RouteDeps, type RouteEvent } from "../src/route.js";
+import { dispatch, enteredFromOutside, isGroupChat, route, type RouteDeps, type RouteEvent } from "../src/route.js";
 
 const actor = { chatId: "1", userId: "2", username: "alex", firstName: "Alex" };
 
@@ -30,6 +30,10 @@ function spies(): RouteDeps & { calls: string[] } {
     },
     memberJoined: async () => {
       calls.push("joined");
+    },
+    botEntered: async () => {
+      calls.push("botEntered");
+      return textReply("welcome");
     },
   };
 }
@@ -134,4 +138,45 @@ test("leave and join are ignored outside a group", async () => {
   assert.equal(await route({ kind: "left", chatType: "private", chatId: "1", userId: "2" }, deps), null);
   assert.equal(await route({ kind: "joined", chatType: "channel", actor }, deps), null);
   assert.deepEqual(deps.calls, []);
+});
+
+test("the bot announces only when it enters a group from outside", async () => {
+  assert.equal(enteredFromOutside("left", "member"), true);
+  assert.equal(enteredFromOutside("kicked", "administrator"), true);
+  assert.equal(enteredFromOutside("left", "creator"), true);
+  assert.equal(enteredFromOutside("kicked", "restricted"), true);
+  assert.equal(enteredFromOutside("member", "administrator"), false);
+  assert.equal(enteredFromOutside("administrator", "member"), false);
+  assert.equal(enteredFromOutside("left", "left"), false);
+  assert.equal(enteredFromOutside("member", "kicked"), false);
+
+  const entered = {
+    kind: "botEntered" as const,
+    chatType: "supergroup",
+    chatId: "1",
+    oldStatus: "left",
+    newStatus: "member",
+  };
+  const deps = spies();
+  assert.deepEqual(await route(entered, deps), textReply("welcome"));
+  assert.deepEqual(deps.calls, ["botEntered"]);
+
+  const admin = spies();
+  assert.deepEqual(await route({ ...entered, chatType: "group", oldStatus: "kicked", newStatus: "administrator" }, admin), textReply("welcome"));
+  assert.deepEqual(admin.calls, ["botEntered"]);
+
+  const promoted = spies();
+  assert.equal(await route({ ...entered, oldStatus: "member", newStatus: "administrator" }, promoted), null);
+  assert.deepEqual(promoted.calls, []);
+
+  const privateChat = spies();
+  assert.equal(await route({ ...entered, chatType: "private" }, privateChat), null);
+  const channel = spies();
+  assert.equal(await route({ ...entered, chatType: "channel" }, channel), null);
+  assert.deepEqual(privateChat.calls, []);
+  assert.deepEqual(channel.calls, []);
+
+  const maintenance = spies();
+  assert.equal(await dispatch({ maintenance: true, event: entered }, maintenance), null);
+  assert.deepEqual(maintenance.calls, []);
 });
