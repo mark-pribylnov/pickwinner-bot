@@ -35,6 +35,8 @@ export const ru = {
   alreadySelected: "Уже выбран",
   prizeUnavailable: "Этот приз недоступен.",
   findOrCreate: "Найти или создать",
+  prizeExists: "уже есть",
+  prizeNew: "новый",
   checkFailed: "Не удалось проверить запрос.",
   dbDown: "База данных недоступна. Попробуйте ещё раз.",
   dbBusy: "База данных перегружена (53300). Попробуйте ещё раз.",
@@ -51,6 +53,10 @@ export function resultLine(title: string, name: string): string {
 
 export function activePrizeLine(title: string): string {
   return `Активный приз: ${title}`;
+}
+
+export function currentPrizeLine(title: string): string {
+  return `Сейчас: ${title}`;
 }
 
 export function createPrizeLabel(title: string): string {

@@ -24,7 +24,7 @@ You register with `/pwreg`. You stay registered until you leave the group. You d
 
 Only a registered player may run `/pw`. With one registered player the bot asks for another player, and that reply does not use up the day's draw.
 
-The default prize is «Пидор дня». `/pwprize` makes another prize active, or adds one the group names. Recent prizes are buttons. `Найти или создать` opens a screen with one text field.
+The default prize is «Пидор дня». `/pwprize` makes another prize active, or adds one the group names. Recent prizes are buttons. `Найти или создать` opens a screen that shows the active prize, marks saved prizes `уже есть`, and offers a blue create row.
 
 Each prize is drawn once per Moscow day. The day resets at midnight Moscow (UTC+3). `/pwrules` says so. Another prize can still be drawn the same day. `/pw` picks one registered person at random, once two or more are registered. The draw is even, yesterday's winner can be picked again, and the person who ran `/pw` can win.
 

@@ -139,9 +139,52 @@ test("typing Prize-1 offers Prize 1 and a create row", async () => {
   });
   assert.equal(listed.ok, true);
   if (listed.ok && listed.close === false) {
+    assert.equal(listed.currentLine, "Сейчас: Prize 1");
     assert.deepEqual(listed.rows.map((row) => row.title), ["Prize 1"]);
     assert.equal(listed.createLabel, "Создать «Prize-1»");
   }
+});
+
+test("a title that is too long keeps the current prize on screen", async () => {
+  const chatId = `-${Date.now()}3`;
+  await registerPlayer(pool, { chatId, userId: "5", username: "alex", firstName: "Alex" });
+  await prizeApi({
+    pool,
+    maintenance: false,
+    botToken,
+    databaseUrl: "postgres://localhost/pickwinner_test",
+    rawBody: JSON.stringify({ initData: signedInit(chatId, 5), create: true, query: "Кот" }),
+    sendAnnouncement: async () => {},
+  });
+  const refused = await prizeApi({
+    pool,
+    maintenance: false,
+    botToken,
+    databaseUrl: "postgres://localhost/pickwinner_test",
+    rawBody: JSON.stringify({ initData: signedInit(chatId, 5), create: true, query: "я".repeat(81) }),
+    sendAnnouncement: async () => {
+      throw new Error("a long title should not send");
+    },
+  });
+  assert.equal(refused.ok, true);
+  if (refused.ok && refused.close === false) {
+    assert.equal(refused.notice, ru.prizeTooLong);
+    assert.equal(refused.currentLine, "Сейчас: Кот");
+    assert.deepEqual(refused.rows, []);
+    assert.equal(refused.createLabel, null);
+  }
+});
+
+test("the prize page lists saved prizes and a blue create row under the current prize", () => {
+  const page = prizePage(false);
+  assert.match(page, /id="current"/);
+  assert.match(page, /currentLine/);
+  assert.match(page, /уже есть/);
+  assert.match(page, /новый/);
+  assert.match(page, /row create/);
+  assert.match(page, /#007aff/);
+  assert.match(page, /className = "line"/);
+  assert.match(page, /white-space: normal/);
 });
 
 test("maintenance writes nothing and shows the maintenance text", async () => {

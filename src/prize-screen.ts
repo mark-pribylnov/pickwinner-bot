@@ -1,11 +1,18 @@
 import type { Pool } from "pg";
-import { activePrizeLine, createPrizeLabel, maintenanceMessage, ru } from "./copy.js";
-import { activatePrize, activateTitle, listPlayers, listPrizes } from "./db.js";
+import { activePrizeLine, createPrizeLabel, currentPrizeLine, maintenanceMessage, ru } from "./copy.js";
+import { activatePrize, activateTitle, getActivePrize, listPlayers, listPrizes } from "./db.js";
 import { failureLine, logFailure } from "./failure.js";
 import { prizeChoices, verifyInitData } from "./prize.js";
 
 export type PrizeApiBody =
-  | { ok: true; close: false; notice: string | null; rows: { id: string; title: string }[]; createLabel: string | null }
+  | {
+      ok: true;
+      close: false;
+      notice: string | null;
+      currentLine: string | null;
+      rows: { id: string; title: string }[];
+      createLabel: string | null;
+    }
   | { ok: true; close: true }
   | { ok: false; message: string };
 
@@ -34,10 +41,7 @@ export async function prizeApi(input: {
     if (body.prizeId) return await choose(input, chatId, userId, body.prizeId);
     if (body.create && body.query.trim() !== "") {
       const saved = await activateTitle(input.pool, chatId, body.query);
-      if (!saved.ok) {
-        if (saved.reason === "too_long") return listResult(ru.prizeTooLong, [], null);
-        return await listFromQuery(input.pool, chatId, "");
-      }
+      if (!saved.ok) return await listFromQuery(input.pool, chatId, saved.reason === "too_long" ? body.query : "");
       await announce(input, chatId, saved.title);
       return { ok: true, close: true };
     }
@@ -80,10 +84,13 @@ async function announce(
 }
 
 async function listFromQuery(pool: Pool, chatId: string, query: string): Promise<PrizeApiBody> {
-  const choices = prizeChoices(await listPrizes(pool, chatId), query);
-  if (choices.kind === "too_long") return listResult(ru.prizeTooLong, [], null);
+  const [active, prizes] = await Promise.all([getActivePrize(pool, chatId), listPrizes(pool, chatId)]);
+  const currentLine = active ? currentPrizeLine(active.title) : null;
+  const choices = prizeChoices(prizes, query);
+  if (choices.kind === "too_long") return listResult(ru.prizeTooLong, currentLine, [], null);
   return listResult(
     null,
+    currentLine,
     choices.rows.map((row) => ({ id: row.id, title: row.title })),
     choices.createTitle === null ? null : createPrizeLabel(choices.createTitle),
   );
@@ -91,10 +98,11 @@ async function listFromQuery(pool: Pool, chatId: string, query: string): Promise
 
 function listResult(
   notice: string | null,
+  currentLine: string | null,
   rows: { id: string; title: string }[],
   createLabel: string | null,
 ): PrizeApiBody {
-  return { ok: true, close: false, notice, rows, createLabel };
+  return { ok: true, close: false, notice, currentLine, rows, createLabel };
 }
 
 function badSignature(chatId: string): PrizeApiBody {
@@ -127,39 +135,67 @@ function parseBody(raw: string): { initData: string; query: string; prizeId: str
 
 export function prizePage(maintenance: boolean): string {
   const boot = JSON.stringify({ maintenance: maintenance ? maintenanceMessage().text : null }).replace(/</g, "\\u003c");
+  const existsLabel = JSON.stringify(ru.prizeExists);
+  const freshLabel = JSON.stringify(ru.prizeNew);
   return `<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>Приз</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-  body { font: 16px/1.4 system-ui, sans-serif; margin: 0; padding: 16px; background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #111); }
-  input, button { font: inherit; width: 100%; box-sizing: border-box; }
-  input { padding: 12px; margin: 0 0 12px; }
-  button { text-align: left; padding: 12px; margin: 0 0 8px; }
-  #notice { min-height: 1.4em; }
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #fff; color: #000; max-width: 100%; overflow-x: hidden; }
+  body { font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 12px 16px 24px; }
+  h1 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.2; text-align: center; }
+  #current { margin: 2px 0 14px; min-height: 1.2em; color: #8e8e93; font-size: 13px; line-height: 1.3; text-align: center; }
+  input { display: block; width: 100%; min-width: 0; margin: 0 0 8px; padding: 10px 12px; border: 0; border-radius: 10px; background: #f2f2f7; color: #000; font: inherit; outline: none; }
+  input::placeholder { color: #8e8e93; }
+  #notice { margin: 0 0 8px; color: #8e8e93; font-size: 13px; }
+  #notice:empty { display: none; }
+  button.row { display: block; width: 100%; max-width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; border-bottom: 1px solid #e5e5ea; border-radius: 0; background: transparent; color: #000; font: inherit; line-height: 1.3; text-align: left; white-space: normal; cursor: pointer; -webkit-appearance: none; appearance: none; }
+  button.row:active { background: #f2f2f7; }
+  button.row .line { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 100%; min-width: 0; padding: 12px 2px; white-space: normal; }
+  button.row .name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; white-space: normal; line-height: 1.3; }
+  button.row .meta { flex: 0 0 auto; color: #8e8e93; font-size: 13px; line-height: 1.2; white-space: nowrap; }
+  button.row.create, button.row.create .meta { color: #007aff; }
 </style>
 </head>
 <body>
-<p id="notice"></p>
+<h1>Приз</h1>
+<p id="current"></p>
 <input id="q" type="text" autocomplete="off" placeholder="Название приза">
+<p id="notice"></p>
 <div id="rows"></div>
 <script id="boot" type="application/json">${boot}</script>
 <script>
 const boot = JSON.parse(document.getElementById("boot").textContent);
+const existsLabel = ${existsLabel};
+const freshLabel = ${freshLabel};
+const current = document.querySelector("#current");
 const notice = document.querySelector("#notice");
 const input = document.querySelector("#q");
 const list = document.querySelector("#rows");
+const app = window.Telegram && window.Telegram.WebApp;
+if (app && app.ready) app.ready();
+if (app) {
+  try {
+    if (app.setHeaderColor) app.setHeaderColor("#ffffff");
+    if (app.setBackgroundColor) app.setBackgroundColor("#ffffff");
+    if (app.setBottomBarColor) app.setBottomBarColor("#ffffff");
+  } catch (error) {}
+}
 if (boot.maintenance) {
   notice.textContent = boot.maintenance;
+  current.remove();
   input.remove();
   list.remove();
 } else {
-  const app = window.Telegram && window.Telegram.WebApp;
-  if (app && app.ready) app.ready();
   input.addEventListener("input", function () { post({ query: input.value }); });
+  input.focus();
   post({ query: "" });
   function post(extra) {
     const body = { initData: app && app.initData ? app.initData : "", query: input.value };
@@ -176,22 +212,33 @@ if (boot.maintenance) {
       return;
     }
     notice.textContent = data.ok ? (data.notice || "") : (data.message || "");
+    if (data.ok) current.textContent = data.currentLine || "";
     list.textContent = "";
     if (!data.ok) return;
     data.rows.forEach(function (row) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = row.title;
-      button.addEventListener("click", function () { post({ prizeId: row.id }); });
-      list.appendChild(button);
+      list.appendChild(rowButton(row.title, existsLabel, "row", function () { post({ prizeId: row.id }); }));
     });
     if (data.createLabel) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = data.createLabel;
-      button.addEventListener("click", function () { post({ create: true }); });
-      list.appendChild(button);
+      list.appendChild(rowButton(data.createLabel, freshLabel, "row create", function () { post({ create: true }); }));
     }
+  }
+  function rowButton(title, meta, className, onClick) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = className;
+    const line = document.createElement("span");
+    line.className = "line";
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = title;
+    const tag = document.createElement("span");
+    tag.className = "meta";
+    tag.textContent = meta;
+    line.appendChild(name);
+    line.appendChild(tag);
+    button.appendChild(line);
+    button.addEventListener("click", onClick);
+    return button;
   }
 }
 </script>

@@ -9,7 +9,7 @@ A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md`
 - A Telegram group game on grammY and Postgres. Local `npm run dev` long-polls. Cloud Run receives commands at `/telegram`.
 - Russian commands `/pwreg`, `/pw`, `/pwprize`, `/pwstats`, `/pwall`, `/pwtotal`, `/pwold`, `/pwme`, and `/pwrules`, plus `/start` and `/help`. The menu shows those nine game commands, in Russian. The `/pwold` menu line is `Старый топ из Sublime Bot`. All player-facing text is Russian.
 - The game day is a Moscow date (UTC+3). It rolls at midnight Moscow. `/pwrules` says so. A year is the Moscow year.
-- Each group has its own prizes. One is active. The default is «Пидор дня». `/pw` draws the active prize. `/pwprize` switches it or adds one the group names. Recent prizes are buttons. `Найти или создать` opens a full-height screen with one text field. Any registered player can switch or add. The chat does not list every prize.
+- Each group has its own prizes. One is active. The default is «Пидор дня». `/pw` draws the active prize. `/pwprize` switches it or adds one the group names. Recent prizes are buttons. `Найти или создать` opens a full-height screen. It shows `Сейчас:` and the active prize, marks each saved prize `уже есть`, and offers a blue `Создать «…»` row marked `новый`. Any registered player can switch or add. The chat does not list every prize.
 - One winner per prize per Moscow day. Another prize can still be drawn the same day. The draw is even among the same registered players, at least two, and the sender can win. The winner is saved before the reply. Two `/pw` commands at the same moment for the same prize produce one winner.
 - The first win of a prize on a day sends one of 20 skits, then `{title} — {name}` with a mention of the winner. A later `/pw` for that prize sends one result line and skips the skit. Every prize uses that same pool.
 - A person registers once with `/pwreg` and stays registered until they leave. A second `/pwreg` while they are already registered answers `Эй, ты уже в игре!`. Leaving drops them from the draw and keeps their wins. Joining again requires `/pwreg`. The wins stay on the Telegram user id. The same list is used for every prize.
@@ -33,6 +33,18 @@ A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md`
 
 ## Planned
 
+- The first win of the default prize «Пидор дня» names the winner with the picture below, and the winner's name follows the comma. Other prizes still end with `{title} — {name}`. A later `/pw` the same day is unchanged. Not designed yet.
+
+```
+.∧＿∧ 
+( ･ω･｡)つ━☆・*。 
+⊂  ノ    ・゜+. 
+しーＪ   °。+ *´¨) 
+         .· ´¸.·*´¨) 
+          (¸.·´ (¸.·'* ☆ ВЖУХ И ТЫ ПИДОР,
+```
+
+- Choosing a prize without Telegram's extra open step. The shorter screen that leaves the group visible is still the Mini App, and Telegram still asks before it opens. A picker in the message field, which is not a Mini App, is not designed yet.
 - Stats for a chosen interval: a week, a month, a year, a chosen month or year, and any from–to range. The win events in `docs/superpowers/specs/2026-11-30-prizes-design.md` are the data. The commands are not designed yet.
 - Who may delete a prize, granted by the group's main admin, and an app page that lists every prize and deletes junk titles. Named in that spec. Not designed yet.
 - A separate roster per prize. Named in that spec. Not designed yet.

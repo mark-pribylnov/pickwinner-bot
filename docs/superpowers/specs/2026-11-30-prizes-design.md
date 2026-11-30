@@ -160,7 +160,7 @@ The page and its API are served by the same process as the bot. BotFather gets o
 
 The server accepts a write only when Telegram's init data signature checks out and that user is registered in the group id from the link. An unregistered user changes nothing, and the screen tells them to send `/pwreg`. A bad or missing signature changes nothing. The screen says `Не удалось проверить запрос.` and the log records it. The screen does not show the raw payload. During maintenance the screen saves nothing and shows the maintenance text.
 
-The screen has one text field.
+The screen has one text field. Under the title `Приз`, it shows `Сейчас: {active title}`. A listed prize is a row marked `уже есть`. The create row is blue and marked `новый`.
 
 - An empty field lists the same recent prizes as the buttons, up to eight, newest first. There is no create row.
 - Typing filters this group's prizes whose display title contains those letters, ignoring case. Recently used first. At most 30 matches.

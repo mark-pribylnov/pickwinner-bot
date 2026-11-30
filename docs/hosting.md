@@ -199,7 +199,7 @@ Do this after the Cloud Run revision that serves the prize page is deployed. Ope
 8. BotFather asks for a short name, 3–30 characters, letters, digits, and underscores. Send `prize`.
 9. BotFather replies that the web app link is `t.me/<bot username>/prize`.
 
-In the group, send `/pwprize` and tap `Найти или создать`. The screen opens at full height and has one text field.
+In the group, send `/pwprize` and tap `Найти или создать`. The screen opens at full height. Under the title it names the active prize. Saved prizes are marked `уже есть`. The create row is blue and marked `новый`. There is one text field.
 
 To change the URL later, send `/myapps`, choose the bot, choose `prize`, and edit the URL. Leave the short name as `prize`.
 
