@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import test from "node:test";
 import {
+  DEFAULT_TITLE,
   chatIdFromStartParam,
   chatIdFromToken,
   displayTitle,
@@ -25,6 +26,13 @@ test("a title keeps case, collapses space, and treats ё as its own letter", () 
   assert.equal(titleIssue("а".repeat(80)), null);
   assert.equal(titleIssue("а".repeat(81)), "too_long");
   assert.equal(titleIssue("😀".repeat(80)), "too_long");
+});
+
+test("the default title keeps the star in its match key", () => {
+  assert.equal(DEFAULT_TITLE, "Человек дня 🌟");
+  assert.equal(matchKey(DEFAULT_TITLE), "человек дня 🌟");
+  assert.notEqual(matchKey("Человек дня"), matchKey(DEFAULT_TITLE));
+  assert.equal(matchKey(displayTitle("  ЧЕЛОВЕК   ДНЯ 🌟 ")), "человек дня 🌟");
 });
 
 test("search keeps a hyphen distinct and still shows the spaced prize", () => {

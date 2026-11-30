@@ -58,6 +58,8 @@ export async function closePool(pool: pg.Pool): Promise<void> {
 }
 
 const defaultKey = matchKey(DEFAULT_TITLE);
+const backfillTitle = "Пидор дня";
+const backfillKey = matchKey(backfillTitle);
 
 export type PrizeRow = {
   id: string;
@@ -120,8 +122,15 @@ export async function migrate(pool: pg.Pool): Promise<void> {
        UNION
        SELECT chat_id FROM picks
      ) AS chats
+     WHERE NOT EXISTS (
+       SELECT 1 FROM prizes WHERE prizes.chat_id = chats.chat_id
+     )
+     OR EXISTS (
+       SELECT 1 FROM picks
+       WHERE picks.chat_id = chats.chat_id AND picks.prize_id IS NULL
+     )
      ON CONFLICT (chat_id, match_key) DO NOTHING`,
-    [DEFAULT_TITLE, defaultKey],
+    [backfillTitle, backfillKey],
   );
   await pool.query(
     `UPDATE picks
@@ -130,13 +139,14 @@ export async function migrate(pool: pg.Pool): Promise<void> {
      WHERE picks.prize_id IS NULL
        AND prizes.chat_id = picks.chat_id
        AND prizes.match_key = $1`,
-    [defaultKey],
+    [backfillKey],
   );
   await pool.query(
     `INSERT INTO active_prizes (chat_id, prize_id)
-     SELECT chat_id, id FROM prizes WHERE match_key = $1
+     SELECT chat_id, id FROM prizes
+     WHERE match_key = $1 AND deleted_at IS NULL
      ON CONFLICT (chat_id) DO NOTHING`,
-    [defaultKey],
+    [backfillKey],
   );
   const missing = await pool.query<{ n: number }>(`SELECT COUNT(*)::int AS n FROM picks WHERE prize_id IS NULL`);
   if ((missing.rows[0]?.n ?? 0) > 0) {
@@ -610,9 +620,13 @@ export async function deletePrize(
   });
 }
 
-export async function ensureNewGroupPrize(pool: pg.Pool, chatId: string): Promise<void> {
+export async function hasPrizeRow(pool: pg.Pool, chatId: string): Promise<boolean> {
   const existing = await pool.query(`SELECT 1 FROM prizes WHERE chat_id = $1 LIMIT 1`, [chatId]);
-  if ((existing.rowCount ?? 0) > 0) return;
+  return (existing.rowCount ?? 0) > 0;
+}
+
+export async function ensureNewGroupPrize(pool: pg.Pool, chatId: string): Promise<void> {
+  if (await hasPrizeRow(pool, chatId)) return;
   await ensureActivePrize(pool, chatId);
 }
 

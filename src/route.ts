@@ -13,12 +13,21 @@ export type RouteDeps = {
   prize: (actor: Actor, argument: string) => Promise<Reply>;
   memberLeft: (chatId: string, userId: string) => Promise<void>;
   memberJoined: (actor: Actor) => Promise<void>;
+  botEntered: (chatId: string) => Promise<Reply | null>;
 };
 
 export type RouteEvent =
   | { kind: "command"; command: string; chatType: string; actor: Actor; argument?: string }
   | { kind: "left"; chatType: string; chatId: string; userId: string }
-  | { kind: "joined"; chatType: string; actor: Actor };
+  | { kind: "joined"; chatType: string; actor: Actor }
+  | { kind: "botEntered"; chatType: string; chatId: string; oldStatus: string; newStatus: string };
+
+const outside = new Set(["left", "kicked"]);
+const inside = new Set(["creator", "administrator", "member", "restricted"]);
+
+export function enteredFromOutside(oldStatus: string, newStatus: string): boolean {
+  return outside.has(oldStatus) && inside.has(newStatus);
+}
 
 export function isGroupChat(chatType: string | undefined): boolean {
   return chatType === "group" || chatType === "supergroup";
@@ -40,6 +49,10 @@ export async function route(event: RouteEvent, deps: RouteDeps): Promise<Reply |
     return null;
   }
   if (!isGroupChat(event.chatType)) return null;
+  if (event.kind === "botEntered") {
+    if (!enteredFromOutside(event.oldStatus, event.newStatus)) return null;
+    return deps.botEntered(event.chatId);
+  }
   if (event.kind === "left") {
     await deps.memberLeft(event.chatId, event.userId);
     return null;

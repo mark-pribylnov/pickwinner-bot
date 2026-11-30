@@ -29,7 +29,7 @@ test("russian copy matches the spec", () => {
       "Правила игры (только для групповых чатов):",
       "1. Зарегистрируйтесь по команде /reg",
       "2. Подождите, пока зарегистрируются все (или большинство :)",
-      "3. Приз по умолчанию — «Пидор дня». Сменить приз: /prize",
+      "3. Приз по умолчанию — «Человек дня 🌟». Создать другой приз: /prize",
       "4. Запустите розыгрыш по команде /play. Розыгрыш идёт для активного приза.",
       "5. Статистика приза: /stats и /all. Все призы вместе: /total. Старый топ Sublime: /old",
       "6. Личная статистика: /me",
@@ -52,6 +52,17 @@ test("russian copy matches the spec", () => {
   assert.equal(deletedPrizeLine("Кот"), "Приз удалён: Кот");
   assert.equal(deletePrizeQuestion("Кот"), "Удалить приз «Кот»?");
   assert.equal(noPrizeMenuText(), "Приз не выбран.\nПоследние призы:");
+});
+
+test("the default prize welcome is the three tutorial lines", () => {
+  assert.equal(
+    ru.defaultPrizeWelcome,
+    [
+      "Приз по умолчанию — «Человек дня 🌟».",
+      "Создать другой приз: /prize",
+      "Дальше: /reg, затем /play. Правила: /rules",
+    ].join("\n"),
+  );
 });
 
 test("the maintenance spoiler starts at или", () => {

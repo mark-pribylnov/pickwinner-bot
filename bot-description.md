@@ -24,7 +24,7 @@ You register with `/reg`. You stay registered until you leave the group. You do 
 
 Only a registered player may run `/play`. With one registered player the bot asks for another player, and that reply does not use up the day's draw.
 
-The default prize is «Пидор дня». `/prize` makes another prize active, or adds one the group names. Recent prizes are buttons. `Найти или создать` opens a screen that shows the active prize, marks saved prizes `уже есть`, and offers a blue create row.
+The default prize is «Человек дня 🌟». `/prize` makes another prize active, or adds one the group names. Recent prizes are buttons. `Найти или создать` opens a screen that shows the active prize, marks saved prizes `уже есть`, and offers a blue create row.
 
 Each prize is drawn once per Moscow day. The day resets at midnight Moscow (UTC+3). `/rules` says so. Another prize can still be drawn the same day. `/play` picks one registered person at random, once two or more are registered. The draw is even, yesterday's winner can be picked again, and the person who ran `/play` can win.
 

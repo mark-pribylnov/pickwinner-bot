@@ -4,7 +4,7 @@ A Telegram bot for a group. The game and every reply are in Russian.
 
 - `/reg` registers you. You stay registered until you leave the group.
 - `/play` draws the active prize. It needs at least two registered players, and the sender can win. The first win of a prize on a day sends a short skit and a mention of the winner. A later `/play` for that prize sends one line with the winner's name.
-- `/prize` switches the active prize or adds one the group names. The default prize is «Пидор дня».
+- `/prize` switches the active prize or adds one the group names. The default prize is «Человек дня 🌟».
 - `/stats` shows the active prize's top 10 for the current year.
 - `/all` shows that prize's top 10 of all time.
 - `/total` adds every prize and says so.

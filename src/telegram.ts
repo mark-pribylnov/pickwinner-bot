@@ -7,6 +7,7 @@ import { deliver } from "./deliver.js";
 import { logFailure, reportFailure } from "./failure.js";
 import {
   allTimeStats,
+  botEntered as announceDefaultPrize,
   choosePrize,
   meStats,
   memberJoined,
@@ -212,8 +213,21 @@ export function createBot(token: string, deps: BotDeps): Bot {
     }
   });
 
-  bot.on("my_chat_member", async () => {
+  bot.on("my_chat_member", async (ctx) => {
     // Removing the bot keeps the saved rows.
+    await reply(ctx, deps, "bot-entered", async () => {
+      if (!ctx.chat || !ctx.myChatMember) return null;
+      return handle(
+        {
+          kind: "botEntered",
+          chatType: ctx.chat.type,
+          chatId: String(ctx.chat.id),
+          oldStatus: ctx.myChatMember.old_chat_member.status,
+          newStatus: ctx.myChatMember.new_chat_member.status,
+        },
+        String(ctx.chat.id),
+      );
+    });
   });
 
   return bot;
@@ -340,6 +354,7 @@ function routeDeps(deps: BotDeps, api: Api, chatId: string, botUsername: string)
     prize: (actor: Actor, argument: string) => prizeCommand(deps.pool, actor, argument, botUsername),
     memberLeft: (id: string, userId: string) => memberLeft(deps.pool, id, userId),
     memberJoined: (actor: Actor) => memberJoined(deps.pool, actor),
+    botEntered: (id: string) => announceDefaultPrize(deps.pool, id),
   };
 }
 
