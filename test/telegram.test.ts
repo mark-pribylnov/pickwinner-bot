@@ -41,15 +41,15 @@ test("a maintenance-mode migration does not call the database", async () => {
 
 test("the command menu lists the game commands", () => {
   assert.deepEqual(commandMenu, [
-    { command: "pw", description: "Запустить розыгрыш" },
-    { command: "pwreg", description: "Зарегистрироваться" },
-    { command: "pwprize", description: "Сменить приз" },
-    { command: "pwstats", description: "Топ приза за текущий год" },
-    { command: "pwall", description: "Топ приза за всё время" },
-    { command: "pwtotal", description: "Топ по всем призам" },
-    { command: "pwold", description: "Старый топ из Sublime Bot" },
-    { command: "pwme", description: "Личная статистика" },
-    { command: "pwrules", description: "Правила игры" },
+    { command: "play", description: "Запустить розыгрыш" },
+    { command: "reg", description: "Зарегистрироваться" },
+    { command: "prize", description: "Сменить приз" },
+    { command: "stats", description: "Топ приза за текущий год" },
+    { command: "all", description: "Топ приза за всё время" },
+    { command: "total", description: "Топ по всем призам" },
+    { command: "old", description: "Старый топ из Sublime Bot" },
+    { command: "me", description: "Личная статистика" },
+    { command: "rules", description: "Правила игры" },
   ]);
 });
 
@@ -108,7 +108,7 @@ function commandUpdate(id: number, text: string) {
 test("maintenance answers a command the bot does not handle", async () => {
   const { bot, sent } = maintenanceBot();
   await bot.handleUpdate(commandUpdate(1, "/slap"));
-  await bot.handleUpdate(commandUpdate(2, "/pw"));
+  await bot.handleUpdate(commandUpdate(2, "/play"));
   await bot.handleUpdate(commandUpdate(3, "/slap@someone_else_bot"));
   await bot.handleUpdate(commandUpdate(4, "/slap@pickwinner_bot"));
   assert.equal(sent.length, 3);
@@ -144,7 +144,7 @@ test("maintenance does not save a prize button", async () => {
   assert.ok(sent[0]?.startsWith("Прямо сейчас вносятся изменения"));
 });
 
-test("a database failure during /pw is a short line and the log keeps the cause", async () => {
+test("a database failure during /play is a short line and the log keeps the cause", async () => {
   const token = "123:SECRET";
   const pool = {
     query: async () => {
@@ -189,7 +189,7 @@ test("a database failure during /pw is a short line and the log keeps the cause"
     logged.push(String(line));
   };
   try {
-    await bot.handleUpdate(commandUpdate(30, "/pw"));
+    await bot.handleUpdate(commandUpdate(30, "/play"));
   } finally {
     console.error = original;
   }

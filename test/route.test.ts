@@ -49,16 +49,16 @@ test("only groups and supergroups are game chats", () => {
   assert.equal(isGroupChat(undefined), false);
 });
 
-test("a private /pw asks to join a group and calls nothing", async () => {
+test("a private /play asks to join a group and calls nothing", async () => {
   const deps = spies();
-  assert.deepEqual(await route(command("pw", "private"), deps), textReply(ru.addToGroup));
-  assert.deepEqual(await route(command("pwstats", "channel"), deps), textReply(ru.addToGroup));
+  assert.deepEqual(await route(command("play", "private"), deps), textReply(ru.addToGroup));
+  assert.deepEqual(await route(command("stats", "channel"), deps), textReply(ru.addToGroup));
   assert.deepEqual(deps.calls, []);
 });
 
 test("private rules, start, and help answer without the game", async () => {
   const deps = spies();
-  assert.deepEqual(await route(command("pwrules", "private"), deps), textReply(ru.rules));
+  assert.deepEqual(await route(command("rules", "private"), deps), textReply(ru.rules));
   assert.deepEqual(await route(command("start", "private"), deps), textReply(ru.help));
   assert.deepEqual(await route(command("help", "private"), deps), textReply(ru.help));
   assert.deepEqual(deps.calls, []);
@@ -67,14 +67,14 @@ test("private rules, start, and help answer without the game", async () => {
 test("each group command calls its handler", async () => {
   const deps = spies();
   const expected = [
-    ["pw", "play"],
-    ["pwreg", "register"],
-    ["pwprize", "prize:"],
-    ["pwstats", "yearStats"],
-    ["pwall", "allTimeStats"],
-    ["pwtotal", "totalStats"],
-    ["pwold", "sublimeStats"],
-    ["pwme", "me"],
+    ["play", "play"],
+    ["reg", "register"],
+    ["prize", "prize:"],
+    ["stats", "yearStats"],
+    ["all", "allTimeStats"],
+    ["total", "totalStats"],
+    ["old", "sublimeStats"],
+    ["me", "me"],
   ] as const;
   for (const [name, call] of expected) {
     assert.deepEqual(await route(command(name, "group"), deps), textReply("ok"));
@@ -90,13 +90,13 @@ test("each group command calls its handler", async () => {
     "sublimeStats",
     "me",
   ]);
-  assert.deepEqual(await route({ ...command("pwprize", "group"), argument: "Кот" }, deps), textReply("ok"));
+  assert.deepEqual(await route({ ...command("prize", "group"), argument: "Кот" }, deps), textReply("ok"));
   assert.equal(deps.calls.at(-1), "prize:Кот");
 });
 
-test("the English commands are gone", async () => {
+test("the old pw commands do nothing", async () => {
   const deps = spies();
-  for (const name of ["register", "play", "stats"]) {
+  for (const name of ["pw", "pwreg", "pwprize", "pwstats", "pwall", "pwtotal", "pwold", "pwme", "pwrules", "register"]) {
     assert.equal(await route(command(name, "group"), deps), null);
   }
   assert.deepEqual(deps.calls, []);
@@ -105,7 +105,7 @@ test("the English commands are gone", async () => {
 test("maintenance answers every command and calls nothing", async () => {
   const deps = spies();
   for (const chatType of ["private", "group"]) {
-    for (const name of ["pw", "pwprize", "pwtotal"]) {
+    for (const name of ["play", "prize", "total"]) {
       assert.deepEqual(
         await dispatch({ maintenance: true, event: command(name, chatType) }, deps),
         maintenanceMessage(),

@@ -25,15 +25,15 @@ import type { Reply } from "./reply.js";
 import { dispatch, type RouteEvent } from "./route.js";
 
 export const commandMenu = [
-  { command: "pw", description: "Запустить розыгрыш" },
-  { command: "pwreg", description: "Зарегистрироваться" },
-  { command: "pwprize", description: "Сменить приз" },
-  { command: "pwstats", description: "Топ приза за текущий год" },
-  { command: "pwall", description: "Топ приза за всё время" },
-  { command: "pwtotal", description: "Топ по всем призам" },
-  { command: "pwold", description: "Старый топ из Sublime Bot" },
-  { command: "pwme", description: "Личная статистика" },
-  { command: "pwrules", description: "Правила игры" },
+  { command: "play", description: "Запустить розыгрыш" },
+  { command: "reg", description: "Зарегистрироваться" },
+  { command: "prize", description: "Сменить приз" },
+  { command: "stats", description: "Топ приза за текущий год" },
+  { command: "all", description: "Топ приза за всё время" },
+  { command: "total", description: "Топ по всем призам" },
+  { command: "old", description: "Старый топ из Sublime Bot" },
+  { command: "me", description: "Личная статистика" },
+  { command: "rules", description: "Правила игры" },
 ] as const;
 
 const inGroup = new Set(["creator", "administrator", "member", "restricted"]);
@@ -74,7 +74,7 @@ export function createBot(token: string, deps: BotDeps): Bot {
   const handle = (event: RouteEvent, chatId: string) =>
     dispatch({ maintenance: deps.maintenance, event }, depsFor(chatId));
 
-  for (const command of ["start", "help", "pwreg", "pw", "pwprize", "pwstats", "pwall", "pwtotal", "pwold", "pwme", "pwrules"] as const) {
+  for (const command of ["start", "help", "reg", "play", "prize", "stats", "all", "total", "old", "me", "rules"] as const) {
     bot.command(command, async (ctx) => {
       await reply(ctx, deps, command, async () => {
         if (!ctx.chat || !ctx.from) return null;

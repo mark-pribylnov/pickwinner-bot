@@ -72,7 +72,7 @@ test("an unregistered person cannot play", async () => {
       lookup: async (userId) => stay(userId, userId),
     },
   );
-  assert.deepEqual(reply, textReply("Сначала зарегистрируйтесь: /pwreg"));
+  assert.deepEqual(reply, textReply("Сначала зарегистрируйтесь: /reg"));
   assert.equal(await getPick(pool, chatId, await prizeId(chatId), "2026-11-24"), null);
 });
 
@@ -395,11 +395,11 @@ test("case and spaces match a prize, a hyphen stays separate, and length is capp
 test("an unregistered sender cannot switch or create a prize", async () => {
   const chatId = randomUUID();
   const stranger = { chatId, userId: "9", username: "nope", firstName: "Nope" };
-  assert.deepEqual(await prizeCommand(pool, stranger, "", "bot"), textReply("Сначала зарегистрируйтесь: /pwreg"));
-  assert.deepEqual(await prizeCommand(pool, stranger, "Кот", "bot"), textReply("Сначала зарегистрируйтесь: /pwreg"));
+  assert.deepEqual(await prizeCommand(pool, stranger, "", "bot"), textReply("Сначала зарегистрируйтесь: /reg"));
+  assert.deepEqual(await prizeCommand(pool, stranger, "Кот", "bot"), textReply("Сначала зарегистрируйтесь: /reg"));
   assert.deepEqual(await listPrizes(pool, chatId), []);
   assert.deepEqual(await choosePrize(pool, stranger, randomUUID()), {
-    toast: "Сначала зарегистрируйтесь: /pwreg",
+    toast: "Сначала зарегистрируйтесь: /reg",
     post: null,
   });
 });
@@ -489,7 +489,7 @@ test("deleting the active prize while others remain leaves none chosen", async (
       ["1. Кот", "Найти или создать", "Все призы"],
     );
   }
-  const choose = "Сначала выберите приз: /pwprize";
+  const choose = "Сначала выберите приз: /prize";
   assert.deepEqual(await play(pool, alex, drawOpts(0)), textReply(choose));
   assert.deepEqual(await yearStats(pool, alex, new Date("2026-11-24T12:00:00.000Z")), textReply(choose));
   assert.deepEqual(await allTimeStats(pool, alex), textReply(choose));
@@ -517,7 +517,7 @@ test("the next command after the last live prize brings the same Пидор дн
   assert.deepEqual(await listPrizes(pool, chatId), []);
 
   const stranger = await play(pool, { chatId, userId: "9", username: "nope", firstName: "Nope" }, drawOpts(0));
-  assert.deepEqual(stranger, textReply("Сначала зарегистрируйтесь: /pwreg"));
+  assert.deepEqual(stranger, textReply("Сначала зарегистрируйтесь: /reg"));
   assert.equal((await getActivePrize(pool, chatId))?.id, day.id);
 
   const drawn = await play(pool, alex, drawOpts(0));

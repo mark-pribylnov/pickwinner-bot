@@ -40,7 +40,7 @@ In BotFather:
 
 Leave it that way. **Disable** changes the line to **имеет доступ к сообщениям** and Telegram sends the bot every message in the group, including commands meant for another bot.
 
-With **Enable**, the bot still receives its own commands (`/pwreg`, `/pw`, and the rest), replies to its own messages, `@` mentions of the bot, and join/leave service messages. It does not need to be a group admin. An admin receives every message even when privacy is enabled, so do not promote the bot for that reason.
+With **Enable**, the bot still receives its own commands (`/reg`, `/play`, and the rest), replies to its own messages, `@` mentions of the bot, and join/leave service messages. It does not need to be a group admin. An admin receives every message even when privacy is enabled, so do not promote the bot for that reason.
 
 ## Neon: create the database
 
@@ -181,7 +181,7 @@ Stop `npm run dev` before this revision finishes. Telegram delivers updates to o
 
 The new revision calls Telegram `setWebhook`. The registered path is `<WEBHOOK_URL>/telegram`. The secret header is required. A request with the wrong secret gets `401`.
 
-Send `/pwreg` in the group. The bot answers `Вы в игре.` (or `Эй, ты уже в игре!` if you are registered). The first command after a quiet stretch can take about a second, because Cloud Run and Neon both wake up.
+Send `/reg` in the group. The bot answers `Вы в игре.` (or `Эй, ты уже в игре!` if you are registered). The first command after a quiet stretch can take about a second, because Cloud Run and Neon both wake up.
 
 ## BotFather: prize screen
 
@@ -199,7 +199,7 @@ Do this after the Cloud Run revision that serves the prize page is deployed. Ope
 8. BotFather asks for a short name, 3–30 characters, letters, digits, and underscores. Send `prize`.
 9. BotFather replies that the web app link is `t.me/<bot username>/prize`.
 
-In the group, send `/pwprize` and tap `Найти или создать`. The screen opens at full height. Under the title it names the active prize. Saved prizes are marked `уже есть`. The create row is blue and marked `новый`. There is one text field.
+In the group, send `/prize` and tap `Найти или создать`. The screen opens at full height. Under the title it names the active prize. Saved prizes are marked `уже есть`. The create row is blue and marked `новый`. There is one text field.
 
 To change the URL later, send `/myapps`, choose the bot, choose `prize`, and edit the URL. Leave the short name as `prize`.
 
@@ -219,7 +219,7 @@ The token and both Neon strings live in local `.env` and in the Cloud Run variab
 
 Deleting the Cloud Run service produces a new `https://…run.app` address. Set `WEBHOOK_URL` to the new address and deploy again.
 
-`npm run dev` long-polls, and starting it deletes the Telegram webhook. It also runs with `MAINTENANCE=1`, so while it runs every command gets the maintenance line, and the hosted bot receives nothing. Stopping it does not bring the webhook back. The hosted bot receives commands again only when a Cloud Run revision registers the webhook: a new revision starts, with `WEBHOOK_URL` set, and calls `setWebhook`. After local work, push to `main` or deploy a new revision from the **Revisions** page, then send `/pwreg` in the group and check for the reply.
+`npm run dev` long-polls, and starting it deletes the Telegram webhook. It also runs with `MAINTENANCE=1`, so while it runs every command gets the maintenance line, and the hosted bot receives nothing. Stopping it does not bring the webhook back. The hosted bot receives commands again only when a Cloud Run revision registers the webhook: a new revision starts, with `WEBHOOK_URL` set, and calls `setWebhook`. After local work, push to `main` or deploy a new revision from the **Revisions** page, then send `/reg` in the group and check for the reply.
 
 Telegram will not deliver to the webhook and to a poll at the same time. Use the Cloud Run bot for the group. Run the local process only when you mean to work on the code.
 
@@ -227,21 +227,21 @@ Telegram will not deliver to the webhook and to a poll at the same time. Use the
 
 Any group that adds the bot gets its own game. Players, prizes, and wins are stored under that group's Telegram chat id. Two groups do not share them. The same person in two groups has two records. A new group starts at zero. The Sublime totals in `history.json` apply only to the chat id in that file.
 
-Two `/pw` commands at the same moment for the same prize still produce one winner. The database allows one winner row per prize per Moscow day. Another prize in that group can still be drawn the same day.
+Two `/play` commands at the same moment for the same prize still produce one winner. The database allows one winner row per prize per Moscow day. Another prize in that group can still be drawn the same day.
 
 These are the limits if many groups play at once:
 
-- There is one bot token for every group. Telegram allows about one message per second in a single chat, and about 30 messages per second across all chats. One draw sends four messages, two seconds apart, so one group is inside that limit. Many groups drawing in the same second can receive HTTP 429 from Telegram. The chat gets `Ошибка: Telegram не принял сообщение. Если победитель уже выбран, повторите /pw.` Telegram's own description stays in the log. The bot does not retry. The winner is already saved, so the skit can stop after the first lines. The next `/pw` for that prize sends the one-line result.
-- The pauses in the skit happen inside the webhook request. The handler waits up to 50 seconds. The Cloud Run request timeout in this setup is 60 seconds. Before the draw, `/pw` asks Telegram about each registered person, one at a time. A group with a very large roster can spend that whole window on those checks. The chat can get only part of the skit. If the process is still running when something fails, it sends one short line. If the winner was saved, the next `/pw` for that prize sends the result line.
+- There is one bot token for every group. Telegram allows about one message per second in a single chat, and about 30 messages per second across all chats. One draw sends four messages, two seconds apart, so one group is inside that limit. Many groups drawing in the same second can receive HTTP 429 from Telegram. The chat gets `Ошибка: Telegram не принял сообщение. Если победитель уже выбран, повторите /play.` Telegram's own description stays in the log. The bot does not retry. The winner is already saved, so the skit can stop after the first lines. The next `/play` for that prize sends the one-line result.
+- The pauses in the skit happen inside the webhook request. The handler waits up to 50 seconds. The Cloud Run request timeout in this setup is 60 seconds. Before the draw, `/play` asks Telegram about each registered person, one at a time. A group with a very large roster can spend that whole window on those checks. The chat can get only part of the skit. If the process is still running when something fails, it sends one short line. If the winner was saved, the next `/play` for that prize sends the result line.
 - Cloud Run is capped at 2 instances and drops to zero when idle. The first command after a quiet stretch waits for a cold start, and Neon may be waking up too. There is no queue in the bot. When both instances are busy, further commands wait or Cloud Run rejects them before the process runs. Those chats get no line from the bot. The request shows on the service `pickwinner`, tab **Logs**.
 - Each instance opens one Postgres pool, and that pool's default maximum is 10 connections. Two instances are about 20 connections. Neon refuses connections past the project's limit. The chat gets `База данных перегружена (53300). Попробуйте ещё раз.` The full error is in the logs. If Neon cannot be reached at all, the chat gets `База данных недоступна. Попробуйте ещё раз.`
 - `npm run dev` is maintenance mode for the whole bot. Every group gets the maintenance line, not only the group you are testing.
 - There is no list of allowed groups. Any group that can add the bot can play, and it uses the same Cloud Run service and the same Neon database.
 
-`/pwstats` and `/pwall` are a top 10, so a huge roster does not make the stats message too long for Telegram. The slow command is `/pw`, because of the membership checks.
+`/stats` and `/all` are a top 10, so a huge roster does not make the stats message too long for Telegram. The slow command is `/play`, because of the membership checks.
 
 
-One draw per prize per Moscow day (UTC+3). The day rolls at midnight Moscow, and `/pwrules` says so. The first `/pw` of the day for the active prize runs the draw. A later `/pw` for that prize repeats the winner. Another prize can still be drawn the same day. A person who leaves and comes back keeps their wins and sends `/pwreg` again.
+One draw per prize per Moscow day (UTC+3). The day rolls at midnight Moscow, and `/rules` says so. The first `/play` of the day for the active prize runs the draw. A later `/play` for that prize repeats the winner. Another prize can still be drawn the same day. A person who leaves and comes back keeps their wins and sends `/reg` again.
 
 If a command fails after the process starts, the chat gets one short line and **Logs** gets the full message and stack. A startup failure prints that message and stack, then the process exits. A connection error there means the revision could not reach Neon. `WEBHOOK_URL is not set` in the logs means the service is awake and Telegram has not been given the address yet. A request Cloud Run never runs has no chat line. It appears as a request line on the same **Logs** tab.
 

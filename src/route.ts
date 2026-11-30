@@ -27,16 +27,16 @@ export function isGroupChat(chatType: string | undefined): boolean {
 export async function route(event: RouteEvent, deps: RouteDeps): Promise<Reply | null> {
   if (event.kind === "command") {
     if (event.command === "start" || event.command === "help") return textReply(ru.help);
-    if (event.command === "pwrules") return textReply(ru.rules);
+    if (event.command === "rules") return textReply(ru.rules);
     if (!isGroupChat(event.chatType)) return textReply(ru.addToGroup);
-    if (event.command === "pwreg") return deps.register(event.actor);
-    if (event.command === "pw") return deps.play(event.actor);
-    if (event.command === "pwprize") return deps.prize(event.actor, event.argument ?? "");
-    if (event.command === "pwstats") return deps.yearStats(event.actor);
-    if (event.command === "pwall") return deps.allTimeStats(event.actor);
-    if (event.command === "pwtotal") return deps.totalStats(event.actor);
-    if (event.command === "pwold") return deps.sublimeStats(event.actor);
-    if (event.command === "pwme") return deps.me(event.actor);
+    if (event.command === "reg") return deps.register(event.actor);
+    if (event.command === "play") return deps.play(event.actor);
+    if (event.command === "prize") return deps.prize(event.actor, event.argument ?? "");
+    if (event.command === "stats") return deps.yearStats(event.actor);
+    if (event.command === "all") return deps.allTimeStats(event.actor);
+    if (event.command === "total") return deps.totalStats(event.actor);
+    if (event.command === "old") return deps.sublimeStats(event.actor);
+    if (event.command === "me") return deps.me(event.actor);
     return null;
   }
   if (!isGroupChat(event.chatType)) return null;
