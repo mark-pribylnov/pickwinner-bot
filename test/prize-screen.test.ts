@@ -187,6 +187,33 @@ test("the prize page lists saved prizes and a blue create row under the current 
   assert.match(page, /white-space: normal/);
 });
 
+test("the prize page follows the Telegram light or dark theme", () => {
+  const page = prizePage(false);
+  const head = page.slice(0, page.indexOf("<body>"));
+  const body = page.slice(page.indexOf("<body>"));
+  assert.ok(head.includes("telegram-web-app.js"));
+  assert.ok(head.indexOf("telegram-web-app.js") < head.indexOf("colorScheme"));
+  assert.match(head, /colorScheme === "dark"/);
+  assert.match(head, /themeChanged/);
+  assert.match(head, /setHeaderColor/);
+  assert.match(head, /setBackgroundColor/);
+  assert.match(head, /setBottomBarColor/);
+  assert.match(head, /#ffffff/);
+  assert.match(head, /#000000/);
+  assert.match(head, /#8e8e93/);
+  assert.match(head, /#f2f2f7/);
+  assert.match(head, /#e5e5ea/);
+  assert.match(head, /#007aff/);
+  assert.match(head, /#1c1c1e/);
+  assert.match(head, /#2c2c2e/);
+  assert.match(head, /#38383a/);
+  assert.match(head, /#0a84ff/);
+  assert.equal(body.includes("setHeaderColor"), false);
+  assert.equal(body.includes("setBackgroundColor"), false);
+  assert.equal(body.includes("setBottomBarColor"), false);
+  assert.match(prizePage(true), /#1c1c1e/);
+});
+
 test("maintenance writes nothing and shows the maintenance text", async () => {
   let calls = 0;
   const idle = {

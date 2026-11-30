@@ -146,23 +146,62 @@ export function prizePage(maintenance: boolean): string {
 <title>Приз</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-  :root { color-scheme: light; }
+  :root {
+    color-scheme: light;
+    --bg: #ffffff;
+    --text: #000000;
+    --muted: #8e8e93;
+    --field: #f2f2f7;
+    --line: #e5e5ea;
+    --press: #f2f2f7;
+    --create: #007aff;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #1c1c1e;
+    --text: #ffffff;
+    --muted: #8e8e93;
+    --field: #2c2c2e;
+    --line: #38383a;
+    --press: #2c2c2e;
+    --create: #0a84ff;
+  }
   * { box-sizing: border-box; }
-  html, body { margin: 0; background: #fff; color: #000; max-width: 100%; overflow-x: hidden; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); max-width: 100%; overflow-x: hidden; }
   body { font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 12px 16px 24px; }
   h1 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.2; text-align: center; }
-  #current { margin: 2px 0 14px; min-height: 1.2em; color: #8e8e93; font-size: 13px; line-height: 1.3; text-align: center; }
-  input { display: block; width: 100%; min-width: 0; margin: 0 0 8px; padding: 10px 12px; border: 0; border-radius: 10px; background: #f2f2f7; color: #000; font: inherit; outline: none; }
-  input::placeholder { color: #8e8e93; }
-  #notice { margin: 0 0 8px; color: #8e8e93; font-size: 13px; }
+  #current { margin: 2px 0 14px; min-height: 1.2em; color: var(--muted); font-size: 13px; line-height: 1.3; text-align: center; }
+  input { display: block; width: 100%; min-width: 0; margin: 0 0 8px; padding: 10px 12px; border: 0; border-radius: 10px; background: var(--field); color: var(--text); font: inherit; outline: none; }
+  input::placeholder { color: var(--muted); }
+  #notice { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
   #notice:empty { display: none; }
-  button.row { display: block; width: 100%; max-width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; border-bottom: 1px solid #e5e5ea; border-radius: 0; background: transparent; color: #000; font: inherit; line-height: 1.3; text-align: left; white-space: normal; cursor: pointer; -webkit-appearance: none; appearance: none; }
-  button.row:active { background: #f2f2f7; }
+  button.row { display: block; width: 100%; max-width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--text); font: inherit; line-height: 1.3; text-align: left; white-space: normal; cursor: pointer; -webkit-appearance: none; appearance: none; }
+  button.row:active { background: var(--press); }
   button.row .line { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 100%; min-width: 0; padding: 12px 2px; white-space: normal; }
   button.row .name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; white-space: normal; line-height: 1.3; }
-  button.row .meta { flex: 0 0 auto; color: #8e8e93; font-size: 13px; line-height: 1.2; white-space: nowrap; }
-  button.row.create, button.row.create .meta { color: #007aff; }
+  button.row .meta { flex: 0 0 auto; color: var(--muted); font-size: 13px; line-height: 1.2; white-space: nowrap; }
+  button.row.create, button.row.create .meta { color: var(--create); }
 </style>
+<script>
+(function () {
+  var app = window.Telegram && window.Telegram.WebApp;
+  function applyTheme() {
+    var dark = !!(app && app.colorScheme === "dark");
+    var bg = dark ? "#1c1c1e" : "#ffffff";
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+    var meta = document.querySelector('meta[name="color-scheme"]');
+    if (meta) meta.setAttribute("content", dark ? "dark" : "light");
+    if (!app) return;
+    try {
+      if (app.setHeaderColor) app.setHeaderColor(bg);
+      if (app.setBackgroundColor) app.setBackgroundColor(bg);
+      if (app.setBottomBarColor) app.setBottomBarColor(bg);
+    } catch (error) {}
+  }
+  applyTheme();
+  if (app && app.onEvent) app.onEvent("themeChanged", applyTheme);
+})();
+</script>
 </head>
 <body>
 <h1>Приз</h1>
@@ -181,13 +220,6 @@ const input = document.querySelector("#q");
 const list = document.querySelector("#rows");
 const app = window.Telegram && window.Telegram.WebApp;
 if (app && app.ready) app.ready();
-if (app) {
-  try {
-    if (app.setHeaderColor) app.setHeaderColor("#ffffff");
-    if (app.setBackgroundColor) app.setBackgroundColor("#ffffff");
-    if (app.setBottomBarColor) app.setBottomBarColor("#ffffff");
-  } catch (error) {}
-}
 if (boot.maintenance) {
   notice.textContent = boot.maintenance;
   current.remove();

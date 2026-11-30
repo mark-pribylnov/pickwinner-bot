@@ -2,7 +2,7 @@
 
 This file is the current picture of the app. Update it in the same change as any behavior change. The rule is in `AGENTS.md`.
 
-A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md` is what the first bot was built from. `2026-11-27-replace-sublime-design.md` is built. It replaced the English commands with the Russian draw. `docs/superpowers/plans/2026-11-27-replace-sublime.md` is the build log for that work. It still shows the old `/pidor` command names. Do not copy commands from it. The names in this file are the ones the bot uses. `2026-11-30-prizes-design.md` is built.
+A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md` is what the first bot was built from. `2026-11-27-replace-sublime-design.md` is built. It replaced the English commands with the Russian draw. `docs/superpowers/plans/2026-11-27-replace-sublime.md` is the build log for that work. It still shows the old `/pidor` command names. Do not copy commands from it. The names in this file are the ones the bot uses. `2026-11-30-prizes-design.md` is built. `2026-11-30-prize-screen-theme-design.md` is built.
 
 ## Has
 
@@ -10,6 +10,7 @@ A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md`
 - Russian commands `/pwreg`, `/pw`, `/pwprize`, `/pwstats`, `/pwall`, `/pwtotal`, `/pwold`, `/pwme`, and `/pwrules`, plus `/start` and `/help`. The menu shows those nine game commands, in Russian. The `/pwold` menu line is `Старый топ из Sublime Bot`. All player-facing text is Russian.
 - The game day is a Moscow date (UTC+3). It rolls at midnight Moscow. `/pwrules` says so. A year is the Moscow year.
 - Each group has its own prizes. One is active. The default is «Пидор дня». `/pw` draws the active prize. `/pwprize` switches it or adds one the group names. Recent prizes are buttons. `Найти или создать` opens a full-height screen. It shows `Сейчас:` and the active prize, marks each saved prize `уже есть`, and offers a blue `Создать «…»` row marked `новый`. Any registered player can switch or add. The chat does not list every prize.
+- The prize screen follows the Telegram app's light or dark theme. Light is the white screen. Dark is the same layout on a dark background. Changing the Telegram theme while the screen is open updates it.
 - One winner per prize per Moscow day. Another prize can still be drawn the same day. The draw is even among the same registered players, at least two, and the sender can win. The winner is saved before the reply. Two `/pw` commands at the same moment for the same prize produce one winner.
 - The first win of a prize on a day sends one of 20 skits, then `{title} — {name}` with a mention of the winner. A later `/pw` for that prize sends one result line and skips the skit. Every prize uses that same pool.
 - A person registers once with `/pwreg` and stays registered until they leave. A second `/pwreg` while they are already registered answers `Эй, ты уже в игре!`. Leaving drops them from the draw and keeps their wins. Joining again requires `/pwreg`. The wins stay on the Telegram user id. The same list is used for every prize.
