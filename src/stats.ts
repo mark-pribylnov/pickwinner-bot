@@ -1,19 +1,24 @@
 import { ru } from "./copy.js";
 import { plainName } from "./names.js";
 
-export function formatBoard(
-  header: string,
-  rows: readonly { name: string; count: number }[],
-  participants: number,
-): string {
-  const ranked = [...rows]
+export type CountRow = { name: string; count: number };
+
+export function topTen(rows: readonly CountRow[]): CountRow[] {
+  return [...rows]
     .filter((row) => row.count > 0)
     .sort((left, right) => {
       if (right.count !== left.count) return right.count - left.count;
       return left.name.localeCompare(right.name, "ru", { sensitivity: "base" });
     })
-    .slice(0, 10)
-    .map((row, index) => `${index + 1}. ${row.name} — ${row.count} раз(а)`);
+    .slice(0, 10);
+}
+
+export function formatBoard(
+  header: string,
+  rows: readonly CountRow[],
+  participants: number,
+): string {
+  const ranked = topTen(rows).map((row, index) => `${index + 1}. ${row.name} — ${row.count} раз(а)`);
   const body = ranked.length > 0 ? `${ranked.join("\n")}\n` : "";
   return `${header}\n${body}\nВсего участников — ${participants}`;
 }

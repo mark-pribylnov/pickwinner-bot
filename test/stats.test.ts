@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatBoard, meLine } from "../src/stats.js";
+import { formatBoard, meLine, topTen } from "../src/stats.js";
 
 test("the board is a top 10 with a participant count", () => {
   const rows = [
@@ -17,6 +17,22 @@ test("the board is a top 10 with a participant count", () => {
       "",
       "Всего участников — 2",
     ].join("\n"),
+  );
+});
+
+test("the top ten drops zeros and breaks ties by russian name", () => {
+  assert.deepEqual(
+    topTen([
+      { name: "б", count: 2 },
+      { name: "а", count: 2 },
+      { name: "ноль", count: 0 },
+      { name: "в", count: 3 },
+    ]),
+    [
+      { name: "в", count: 3 },
+      { name: "а", count: 2 },
+      { name: "б", count: 2 },
+    ],
   );
 });
 

@@ -340,6 +340,22 @@ export async function getPick(
   return row ? { userId: row.user_id } : null;
 }
 
+export async function listPicksOnDate(
+  pool: pg.Pool,
+  chatId: string,
+  date: string,
+): Promise<Array<{ prizeTitle: string; userId: string }>> {
+  const result = await pool.query<{ title: string; user_id: string }>(
+    `SELECT prizes.title, picks.user_id
+     FROM picks
+     JOIN prizes ON prizes.id = picks.prize_id
+     WHERE picks.chat_id = $1 AND picks.utc_date = $2 AND prizes.deleted_at IS NULL
+     ORDER BY prizes.title, picks.user_id`,
+    [chatId, date],
+  );
+  return result.rows.map((row) => ({ prizeTitle: row.title, userId: row.user_id }));
+}
+
 export async function migrateChat(pool: pg.Pool, fromChatId: string, toChatId: string): Promise<void> {
   if (fromChatId === toChatId) return;
   const client = await pool.connect();
