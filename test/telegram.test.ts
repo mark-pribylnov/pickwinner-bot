@@ -129,6 +129,26 @@ test("maintenance answers a mention of the bot", async () => {
   assert.ok(sent[0]?.startsWith("Прямо сейчас вносятся изменения"));
 });
 
+test("maintenance answers an unknown command that also mentions the bot", async () => {
+  const { bot, sent } = maintenanceBot();
+  await bot.handleUpdate({
+    update_id: 55,
+    message: {
+      message_id: 55,
+      date: 0,
+      chat,
+      from,
+      text: "/hello @pickwinner_bot",
+      entities: [
+        { type: "bot_command", offset: 0, length: 6 },
+        { type: "mention", offset: 7, length: 15 },
+      ],
+    },
+  } as never);
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0]?.startsWith("Прямо сейчас вносятся изменения"));
+});
+
 test("a mention of another bot, a bot sender, a caption, and a plain reply do nothing", async () => {
   const { bot, sent } = maintenanceBot();
   await bot.handleUpdate(mentionUpdate(51, "@another_bot who won today"));

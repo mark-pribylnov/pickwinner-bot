@@ -97,18 +97,6 @@ export function createBot(token: string, deps: BotDeps): Bot {
     });
   }
 
-  bot.on("message:entities:mention", async (ctx) => {
-    await reply(ctx, deps, "mention", async () => {
-      if (!ctx.chat || !ctx.from || ctx.from.is_bot || !ctx.message?.text) return null;
-      const text = botQuestion({ text: ctx.message.text, entities: ctx.message.entities }, ctx.me.username ?? "");
-      if (text === null) return null;
-      return handle(
-        { kind: "mention", chatType: ctx.chat.type, actor: actorFrom(ctx.chat.id, ctx.from), text },
-        String(ctx.chat.id),
-      );
-    });
-  });
-
   bot.on("message:left_chat_member", async (ctx) => {
     await reply(ctx, deps, "left", async () => {
       const user = ctx.message?.left_chat_member;
@@ -161,6 +149,18 @@ export function createBot(token: string, deps: BotDeps): Bot {
       });
     });
   }
+
+  bot.on("message:entities:mention", async (ctx) => {
+    await reply(ctx, deps, "mention", async () => {
+      if (!ctx.chat || !ctx.from || ctx.from.is_bot || !ctx.message?.text) return null;
+      const text = botQuestion({ text: ctx.message.text, entities: ctx.message.entities }, ctx.me.username ?? "");
+      if (text === null) return null;
+      return handle(
+        { kind: "mention", chatType: ctx.chat.type, actor: actorFrom(ctx.chat.id, ctx.from), text },
+        String(ctx.chat.id),
+      );
+    });
+  });
 
   bot.on("callback_query:data", async (ctx) => {
     const data = ctx.callbackQuery.data;
