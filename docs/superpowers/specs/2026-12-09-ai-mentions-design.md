@@ -172,8 +172,8 @@ type AiConfig = {
 | Variable | Default | Rule |
 | --- | --- | --- |
 | `AI_API_KEY` | none | Trimmed. Empty or missing means `ai: null` and the `ИИ пока не подключён.` line. Never committed. |
-| `AI_MODEL` | `gemini-2.5-flash-lite` | Trimmed. Empty or missing uses the default. Any non-empty model name is used as typed. |
-| `AI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai/` | Trimmed. Empty or missing uses the default. A non-empty value must be an `https:` URL ending with `/`, or startup fails with `AI_BASE_URL must be an https URL ending with /`. A different OpenAI-compatible provider later means a different base URL, key, and model. |
+| `AI_MODEL` | by base URL | Trimmed. Empty or missing uses the preset for the base URL: `api.groq.com` → `qwen/qwen3-32b`, `generativelanguage.googleapis.com` → `gemini-2.5-flash-lite`. Any non-empty model name overrides the preset. A key with an unknown base URL and no model fails startup with `AI_MODEL is required for this AI_BASE_URL`. |
+| `AI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai/` | Trimmed. Empty or missing uses the default. A non-empty value must be an `https:` URL ending with `/`, or startup fails with `AI_BASE_URL must be an https URL ending with /`. Changing provider means changing this and the key; the model follows the base URL. |
 
 The base URL must be `https:` because the key travels in the `Authorization` header. A local `http://` test server is passed directly to the AI client in tests, not read from config.
 
@@ -205,7 +205,7 @@ The AI is optional. `BOT_TOKEN` and `DATABASE_URL` stay the only required variab
 - AI client: the request body has the configured model, `reasoning_effort: "none"`, `max_tokens`, the system prompt, and the facts; the key is in the `Authorization` header; a normal string and an array of parts both parse; 429 maps to `rate_limit`; a timeout, a 500, and an unreadable body map to `failed`; an empty answer maps to `empty`; the returned text is trimmed and cut at 4000.
 - Missing config: `ask` returns `ИИ пока не подключён.` and makes no fetch call.
 - Copy: the four new lines are exact.
-- Config: no key gives `ai: null`; a key gives the defaults; `AI_MODEL` and `AI_BASE_URL` override; a blank model or base URL uses the default; a non-https base URL throws at startup.
+- Config: no key gives `ai: null`; a key gives the model preset for the base URL; `AI_MODEL` overrides the preset; a blank model or base URL uses the default; a key with an unknown base URL and no model throws; a non-https base URL throws at startup.
 - Failure sanitizer: a provider message that contains the AI key is stripped before it can reach the chat.
 
 ## Docs when this is built

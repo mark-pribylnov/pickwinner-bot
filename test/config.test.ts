@@ -82,6 +82,30 @@ test("readConfig builds the AI settings only when the key is set", () => {
   });
 });
 
+test("readConfig picks the model from the AI base url", () => {
+  const base = { BOT_TOKEN: "token", DATABASE_URL: "postgres://db" };
+  assert.deepEqual(readConfig({ ...base, AI_API_KEY: "key", AI_BASE_URL: "https://api.groq.com/openai/v1/" }).ai, {
+    apiKey: "key",
+    model: "qwen/qwen3-32b",
+    baseUrl: "https://api.groq.com/openai/v1/",
+  });
+  assert.equal(
+    readConfig({ ...base, AI_API_KEY: "key", AI_BASE_URL: "https://api.groq.com/openai/v1/", AI_MODEL: "  " }).ai
+      ?.model,
+    "qwen/qwen3-32b",
+  );
+  assert.equal(
+    readConfig({ ...base, AI_API_KEY: "key", AI_BASE_URL: "https://api.groq.com/openai/v1/", AI_MODEL: " custom " })
+      .ai?.model,
+    "custom",
+  );
+  assert.equal(readConfig({ ...base, AI_BASE_URL: "https://example.com/v1/" }).ai, null);
+  assert.throws(
+    () => readConfig({ ...base, AI_API_KEY: "key", AI_BASE_URL: "https://example.com/v1/" }),
+    /AI_MODEL is required/,
+  );
+});
+
 test("readConfig refuses a non-https AI base url", () => {
   const base = { BOT_TOKEN: "token", DATABASE_URL: "postgres://db" };
   assert.throws(() => readConfig({ ...base, AI_BASE_URL: "http://example.com/" }), /AI_BASE_URL/);

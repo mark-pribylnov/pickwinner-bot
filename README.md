@@ -36,7 +36,7 @@ npm install
 cp .env.example .env
 ```
 
-Put the token in `.env`. To let the bot answer mentions, set `AI_API_KEY`. The hosted service uses Groq: `AI_MODEL=qwen/qwen3-32b` and `AI_BASE_URL=https://api.groq.com/openai/v1/`. The code defaults to Google AI Studio's Gemini endpoint (`gemini-2.5-flash-lite`, `https://generativelanguage.googleapis.com/v1beta/openai/`) when those two are unset.
+Put the token in `.env`. To let the bot answer mentions, set `AI_API_KEY`. The hosted service uses Groq with `AI_BASE_URL=https://api.groq.com/openai/v1/`. The model follows the base URL: Groq uses `qwen/qwen3-32b`, Google uses `gemini-2.5-flash-lite`. Set `AI_MODEL` only to override it. To change provider, change only `AI_BASE_URL` and `AI_API_KEY`.
 
 Start Postgres with Docker:
 

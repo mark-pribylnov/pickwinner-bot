@@ -67,7 +67,7 @@ In the project folder:
 cp .env.example .env
 ```
 
-`.env` is gitignored. Put the direct Neon string (no `-pooler`) in `DATABASE_URL`. Put the BotFather token in `BOT_TOKEN`. Put a Groq key in `AI_API_KEY` if you want mention answers, and set `AI_MODEL=qwen/qwen3-32b` and `AI_BASE_URL=https://api.groq.com/openai/v1/`. Do not add `WEBHOOK_SECRET` or `WEBHOOK_URL` on your machine. Do not point `TEST_DATABASE_URL` at Neon. Tests that see `TEST_DATABASE_URL` use it instead of the local database, and they must keep using a database whose name ends in `pickwinner_test`.
+`.env` is gitignored. Put the direct Neon string (no `-pooler`) in `DATABASE_URL`. Put the BotFather token in `BOT_TOKEN`. Put a Groq key in `AI_API_KEY` if you want mention answers, and set `AI_BASE_URL=https://api.groq.com/openai/v1/`. The model follows the base URL; leave `AI_MODEL` unset unless you want another model. Do not add `WEBHOOK_SECRET` or `WEBHOOK_URL` on your machine. Do not point `TEST_DATABASE_URL` at Neon. Tests that see `TEST_DATABASE_URL` use it instead of the local database, and they must keep using a database whose name ends in `pickwinner_test`.
 
 Check Neon from the project folder:
 
@@ -190,11 +190,11 @@ A group message that mentions the bot and is not a command gets one AI answer. T
 
 1. Open [console.groq.com/keys](https://console.groq.com/keys) and create a key. Copy it.
 2. Open Cloud Run, service `pickwinner`, **Containers**, **Variables & Secrets**, **Add variable**.
-3. Add `AI_API_KEY` with the key. Add `AI_MODEL` with `qwen/qwen3-32b` and `AI_BASE_URL` with `https://api.groq.com/openai/v1/`. The running service sets all three explicitly. `qwen/qwen3-32b` accepts `reasoning_effort: none`, so the answer has no separate reasoning pass. For another Groq model, change `AI_MODEL`. For another OpenAI-compatible provider, change `AI_BASE_URL`; it must be an `https` URL ending in `/`.
+3. Add `AI_API_KEY` with the key and `AI_BASE_URL` with `https://api.groq.com/openai/v1/`. Leave `AI_MODEL` unset. The model follows the base URL: Groq uses `qwen/qwen3-32b`, Google uses `gemini-2.5-flash-lite`. `qwen/qwen3-32b` accepts `reasoning_effort: none`, so the answer has no separate reasoning pass. Set `AI_MODEL` only to override the preset; it is required for another provider. `AI_BASE_URL` must be an `https` URL ending in `/`.
 4. Click **View diff & redeploy**, then **Deploy changes**.
 5. In the group, send `who won today @pickwinner_bot`. The bot answers in Russian.
 
-Google AI Studio remains an alternative: `AI_MODEL=gemini-2.5-flash-lite` with `AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/`. Those are also the code defaults when the two variables are unset.
+To switch to Google AI Studio, change only `AI_API_KEY` and `AI_BASE_URL` to `https://generativelanguage.googleapis.com/v1beta/openai/`; the model becomes `gemini-2.5-flash-lite`. The Google base URL is also the code default when `AI_BASE_URL` is unset.
 
 The free tier has per-minute and per-day limits. A 429 answer is `ИИ сейчас перегружен. Попробуйте ещё раз.`, and the log has the status. A missing key answers `ИИ пока не подключён.` and makes no AI call. The bot needs no extra account permissions. The key lives only in the Cloud Run variable and local `.env`; it never goes in git or chat.
 
@@ -223,7 +223,7 @@ To change the URL later, send `/myapps`, choose the bot, choose `prize`, and edi
 Leave these Cloud Run settings as they are:
 
 - Minimum instances `0`, billing **Request-based**. Minimum `1` keeps a container up all night and starts a bill.
-- All seven variables: `BOT_TOKEN`, `DATABASE_URL` (the `-pooler` string), `WEBHOOK_SECRET`, `WEBHOOK_URL`, `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL`.
+- All six variables: `BOT_TOKEN`, `DATABASE_URL` (the `-pooler` string), `WEBHOOK_SECRET`, `WEBHOOK_URL`, `AI_API_KEY`, `AI_BASE_URL`. Add `AI_MODEL` only to override the model that the base URL selects.
 - Public access and ingress **All**.
 
 A push to `main` builds a new revision and keeps those variables. If a push breaks the bot, open the service, go to **Revisions**, and send traffic back to the previous green revision.

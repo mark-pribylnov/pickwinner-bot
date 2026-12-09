@@ -17,8 +17,11 @@ export type AppConfig = {
   ai: AiConfig | null;
 };
 
-const defaultAiModel = "gemini-2.5-flash-lite";
 const defaultAiBaseUrl = "https://generativelanguage.googleapis.com/v1beta/openai/";
+const aiModels: Record<string, string> = {
+  "api.groq.com": "qwen/qwen3-32b",
+  "generativelanguage.googleapis.com": "gemini-2.5-flash-lite",
+};
 
 export function maintenanceFrom(env: NodeJS.ProcessEnv): boolean {
   return env.MAINTENANCE === "1";
@@ -34,8 +37,8 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
 
   const apiKey = env.AI_API_KEY?.trim() ?? "";
   const baseUrl = aiBaseUrl(env.AI_BASE_URL);
-  const model = env.AI_MODEL?.trim() || defaultAiModel;
-  const ai: AiConfig | null = apiKey === "" ? null : { apiKey, model, baseUrl };
+  const ai: AiConfig | null =
+    apiKey === "" ? null : { apiKey, model: aiModel(baseUrl, env.AI_MODEL), baseUrl };
 
   const secret = env.WEBHOOK_SECRET?.trim() ?? "";
   const rawUrl = env.WEBHOOK_URL?.trim() ?? "";
@@ -66,6 +69,14 @@ function aiBaseUrl(value: string | undefined): string {
     throw new Error("AI_BASE_URL must be an https URL ending with /");
   }
   return raw;
+}
+
+function aiModel(baseUrl: string, value: string | undefined): string {
+  const explicit = value?.trim() ?? "";
+  if (explicit !== "") return explicit;
+  const preset = aiModels[new URL(baseUrl).hostname];
+  if (preset) return preset;
+  throw new Error("AI_MODEL is required for this AI_BASE_URL");
 }
 
 function portFrom(value: string | undefined): number {
