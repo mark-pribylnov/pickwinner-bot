@@ -72,10 +72,10 @@ The snapshot is one JSON object:
     "winsForActivePrize": 2,
     "winsTotal": 3
   },
-  "yearTop": [{ "name": "vasya", "wins": 3 }],
-  "activePrizeAllTimeTop": [{ "name": "vasya", "wins": 3 }],
-  "allPrizesTop": [{ "name": "vasya", "wins": 3 }],
-  "sublimeTop": [{ "name": "oldplayer", "wins": 7 }],
+  "yearTop": [{ "name": "vasya", "count": 3 }],
+  "activePrizeAllTimeTop": [{ "name": "vasya", "count": 3 }],
+  "allPrizesTop": [{ "name": "vasya", "count": 3 }],
+  "sublimeTop": [{ "name": "oldplayer", "count": 7 }],
   "todayWinners": [{ "prize": "Человек дня 🌟", "name": "vasya" }]
 }
 ```
@@ -185,16 +185,16 @@ The AI is optional. `BOT_TOKEN` and `DATABASE_URL` stay the only required variab
 
 - `src/mentions.ts` — pure helpers: find the bot's mention in a message's text and entities, strip it, and return the remaining question or `null`. It also reports whether the message starts with a command.
 - `src/facts.ts` — `gameFacts(pool, sender, now)` returns the JSON object above using read-only queries.
-- `src/ai.ts` — `askAi(config, system, user, fetchImpl?)` sends the request and returns a typed result: `{ ok: true, text }` or `{ ok: false, reason: "rate_limit" | "failed" | "empty" }`. `buildMessages(facts, sender, text)` is pure and tested without a network.
-- `src/assistant.ts` — `ask(pool, config, sender, text, now, fetchImpl?)` builds the facts, calls `askAi`, maps the result to a `Reply`, and logs provider failures. It imports no game command and no writer.
-- `src/db.ts` — add `listPicksOnDate(pool, chatId, date)`, a read-only join of `picks`, `prizes`, and the player name. It returns no rows for deleted prizes.
+- `src/ai.ts` — `askAi(config, prompt, fetchImpl?)` sends the request and returns a typed result: `{ ok: true, text }` or `{ ok: false, reason: "rate_limit" | "failed" | "empty"; detail }`. `buildPrompt(facts, sender, text)` is pure and tested without a network.
+- `src/assistant.ts` — `ask(pool, ai, sender, text, now, fetchImpl?)` builds the facts, calls `askAi`, maps the result to a `Reply`, and logs provider failures. It imports no game command and no writer.
+- `src/db.ts` — add `listPicksOnDate(pool, chatId, date)`, a read-only join of `picks` and live `prizes` returning `{ prizeTitle, userId }`. It returns no rows for deleted prizes.
 - `src/stats.ts` — extract `topTen(rows)` from `formatBoard`; both `formatBoard` and `facts.ts` use it.
 - `src/copy.ts` — the four new lines.
-- `src/config.ts` — `ai` in `AppConfig`, defaults, `https` check.
+- `src/config.ts` — `ai` in `AppConfig`, the model preset for the base URL, the `https` check, and `AI_MODEL` as an override.
 - `src/route.ts` — a `mention` event and an `ask` dependency; maintenance returns the maintenance line for a mention and calls nothing. The answer goes back through the existing `reply()` helper; `Reply` and `deliver` do not change.
 - `src/telegram.ts` — a `message:entities:mention` handler, the bot username check, the not-a-bot, group, and no-command checks, and the `ask` dependency. No handler for captions, edits, or replies without a mention.
 - `src/index.ts` — pass `config.ai` into `BotDeps`.
-- `docs/hosting.md` — add `AI_API_KEY` to the Cloud Run variables, plus the optional model and base URL, one screen at a time. Local `.env` gets the key too.
+- `docs/hosting.md` — add `AI_API_KEY` and `AI_BASE_URL` to the Cloud Run variables, with the model following the base URL and `AI_MODEL` as the override, one screen at a time. Local `.env` gets the key too.
 
 ## Tests
 

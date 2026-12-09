@@ -19,7 +19,7 @@ The program decides the mode from the environment, in `src/config.ts`:
 - `WEBHOOK_SECRET` set: listen on `PORT` (Cloud Run sets this to `8080`). `GET /` responds with the text `ok`. Telegram must `POST` to `/telegram` and send the secret.
 - `WEBHOOK_URL` set as well: on startup the bot tells Telegram to deliver updates to `<that address>/telegram`. Any path you paste is replaced with `/telegram`. The value must be `https`.
 
-Cloud Run does not put its public `https://…run.app` address into the container. The address on the service page is for humans. The bot only sees `BOT_TOKEN`, `DATABASE_URL`, `WEBHOOK_SECRET`, `WEBHOOK_URL`, `PORT`, `AI_API_KEY`, `AI_MODEL`, and `AI_BASE_URL`. That is why `WEBHOOK_URL` is typed in by hand after the first deploy.
+Cloud Run does not put its public `https://…run.app` address into the container. The address on the service page is for humans. The bot sees `BOT_TOKEN`, `DATABASE_URL`, `WEBHOOK_SECRET`, `WEBHOOK_URL`, and `PORT`, plus the optional `AI_API_KEY`, `AI_BASE_URL`, and `AI_MODEL`. That is why `WEBHOOK_URL` is typed in by hand after the first deploy.
 
 `WEBHOOK_SECRET` is 1–256 characters and may contain only letters, digits, `_`, and `-`. `openssl rand -hex 32` produces a valid one.
 
