@@ -67,7 +67,7 @@ In the project folder:
 cp .env.example .env
 ```
 
-`.env` is gitignored. Put the direct Neon string (no `-pooler`) in `DATABASE_URL`. Put the BotFather token in `BOT_TOKEN`. Put a Google AI Studio key in `AI_API_KEY` if you want mention answers. Do not add `WEBHOOK_SECRET` or `WEBHOOK_URL` on your machine. Do not point `TEST_DATABASE_URL` at Neon. Tests that see `TEST_DATABASE_URL` use it instead of the local database, and they must keep using a database whose name ends in `pickwinner_test`.
+`.env` is gitignored. Put the direct Neon string (no `-pooler`) in `DATABASE_URL`. Put the BotFather token in `BOT_TOKEN`. Put a Groq key in `AI_API_KEY` if you want mention answers, and set `AI_MODEL=qwen/qwen3-32b` and `AI_BASE_URL=https://api.groq.com/openai/v1/`. Do not add `WEBHOOK_SECRET` or `WEBHOOK_URL` on your machine. Do not point `TEST_DATABASE_URL` at Neon. Tests that see `TEST_DATABASE_URL` use it instead of the local database, and they must keep using a database whose name ends in `pickwinner_test`.
 
 Check Neon from the project folder:
 
@@ -150,7 +150,7 @@ On **Variables & Secrets**, add these four. Type the values in the form. They do
 | `BOT_TOKEN` | the BotFather token |
 | `DATABASE_URL` | the Neon string with `-pooler` and `sslmode=verify-full` |
 | `WEBHOOK_SECRET` | the output of `openssl rand -hex 32` |
-| `AI_API_KEY` | the Google AI Studio key (optional; without it mentions say the AI is not connected) |
+| `AI_API_KEY` | the AI provider key (Groq in the running service; optional; without it mentions say the AI is not connected) |
 
 Leave `WEBHOOK_URL` off this first deploy. The `https://…run.app` address does not exist until this deploy finishes.
 
@@ -186,15 +186,17 @@ Send `/reg` in the group. The bot answers `Вы в игре.` (or `Эй, ты у
 
 ## Cloud Run: AI mention answers
 
-A group message that mentions the bot and is not a command gets one AI answer. The key is a Google AI Studio key, and it is free at this size.
+A group message that mentions the bot and is not a command gets one AI answer. The running service uses Groq, and its free tier is enough at this size.
 
-1. Open [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and create a key. Copy it.
+1. Open [console.groq.com/keys](https://console.groq.com/keys) and create a key. Copy it.
 2. Open Cloud Run, service `pickwinner`, **Containers**, **Variables & Secrets**, **Add variable**.
-3. Add `AI_API_KEY` with the key. Add `AI_MODEL` with `gemini-2.5-flash-lite` and `AI_BASE_URL` with `https://generativelanguage.googleapis.com/v1beta/openai/`. The running service sets all three explicitly. For another model, change `AI_MODEL`. For another OpenAI-compatible provider, change `AI_BASE_URL`; it must be an `https` URL ending in `/`.
+3. Add `AI_API_KEY` with the key. Add `AI_MODEL` with `qwen/qwen3-32b` and `AI_BASE_URL` with `https://api.groq.com/openai/v1/`. The running service sets all three explicitly. `qwen/qwen3-32b` accepts `reasoning_effort: none`, so the answer has no separate reasoning pass. For another Groq model, change `AI_MODEL`. For another OpenAI-compatible provider, change `AI_BASE_URL`; it must be an `https` URL ending in `/`.
 4. Click **View diff & redeploy**, then **Deploy changes**.
 5. In the group, send `who won today @pickwinner_bot`. The bot answers in Russian.
 
-The free tier has per-minute and per-day limits. A 429 answer is `ИИ сейчас перегружен. Попробуйте ещё раз.`, and the log has the status. A missing key answers `ИИ пока не подключён.` and makes no AI call. The bot needs no extra Google permissions. The key lives only in the Cloud Run variable and local `.env`; it never goes in git or chat.
+Google AI Studio remains an alternative: `AI_MODEL=gemini-2.5-flash-lite` with `AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/`. Those are also the code defaults when the two variables are unset.
+
+The free tier has per-minute and per-day limits. A 429 answer is `ИИ сейчас перегружен. Попробуйте ещё раз.`, and the log has the status. A missing key answers `ИИ пока не подключён.` and makes no AI call. The bot needs no extra account permissions. The key lives only in the Cloud Run variable and local `.env`; it never goes in git or chat.
 
 ## BotFather: prize screen
 

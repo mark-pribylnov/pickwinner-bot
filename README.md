@@ -12,7 +12,7 @@ A Telegram bot for a group. The game and every reply are in Russian.
 - `/me` shows your count for the active prize and your combined total.
 - `/rules` shows the rules.
 
-Mention the bot in a group to ask it something: `who won today @pickwinner_bot`. A free-tier Gemini model answers in Russian, using the same stats the commands show plus today's winners. It cannot register, draw, change a prize, or run a command. Without `AI_API_KEY`, mentions answer `ИИ пока не подключён.`
+Mention the bot in a group to ask it something: `who won today @pickwinner_bot`. A free-tier AI model answers in Russian, using the same stats the commands show plus today's winners. It cannot register, draw, change a prize, or run a command. Without `AI_API_KEY`, mentions answer `ИИ пока не подключён.`
 
 The game day is a Moscow day (UTC+3). It resets at midnight Moscow, and `/rules` says so. Each prize is drawn once per day. Wins stay on the Telegram user id. The top 10 includes people who left, as long as their count is above 0.
 
@@ -24,7 +24,7 @@ The game day is a Moscow day (UTC+3). It resets at midnight Moscow, and `/rules`
 
 - Node.js 22 or newer
 - A Telegram bot token from BotFather
-- A Google AI Studio key (optional, for mention answers)
+- An OpenAI-compatible AI key (optional, for mention answers; the running service uses Groq)
 - Postgres, already running
 
 On your machine the bot waits on Telegram with long polling. Leave `WEBHOOK_SECRET` unset for that. On Cloud Run, set `WEBHOOK_SECRET` and the service listens for Telegram at `/telegram`. `WEBHOOK_URL` is the Cloud Run address, without a path. The bot registers `<that address>/telegram`.
@@ -36,7 +36,7 @@ npm install
 cp .env.example .env
 ```
 
-Put the token in `.env`. To let the bot answer mentions, put a Google AI Studio key in `AI_API_KEY`. The model defaults to `gemini-2.5-flash-lite` and the endpoint to `https://generativelanguage.googleapis.com/v1beta/openai/`; set `AI_MODEL` and `AI_BASE_URL` only to override them.
+Put the token in `.env`. To let the bot answer mentions, set `AI_API_KEY`. The hosted service uses Groq: `AI_MODEL=qwen/qwen3-32b` and `AI_BASE_URL=https://api.groq.com/openai/v1/`. The code defaults to Google AI Studio's Gemini endpoint (`gemini-2.5-flash-lite`, `https://generativelanguage.googleapis.com/v1beta/openai/`) when those two are unset.
 
 Start Postgres with Docker:
 
