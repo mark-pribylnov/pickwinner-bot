@@ -65,6 +65,13 @@ test("the default prize welcome is the three tutorial lines", () => {
   );
 });
 
+test("the four ai lines are exact", () => {
+  assert.equal(ru.aiOff, "ИИ пока не подключён.");
+  assert.equal(ru.aiBusy, "ИИ сейчас перегружен. Попробуйте ещё раз.");
+  assert.equal(ru.aiFailed, "ИИ не ответил. Попробуйте ещё раз.");
+  assert.equal(ru.aiEmpty, "Напишите вопрос после упоминания бота.");
+});
+
 test("the maintenance spoiler starts at или", () => {
   const message = maintenanceMessage();
   const hidden = "или спросите разработчика, когда он закончит.";
