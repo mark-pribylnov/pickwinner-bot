@@ -106,7 +106,7 @@ test("429 is rate_limit and detail replaces the key with [key]", async () => {
   assert.equal(limited.ok, false);
   if (!limited.ok) {
     assert.equal(limited.reason, "rate_limit");
-    assert.equal(limited.detail, "HTTP 429");
+    assert.equal(limited.detail, "HTTP 429: slow down");
   }
 
   const thrown = await askAi(config, prompt, async () => {
@@ -116,6 +116,19 @@ test("429 is rate_limit and detail replaces the key with [key]", async () => {
   if (!thrown.ok) {
     assert.equal(thrown.reason, "failed");
     assert.equal(thrown.detail, "bad [key] for [key]");
+  }
+});
+
+test("a rejected request keeps the provider detail with the key redacted", async () => {
+  const denied = await askAi(
+    config,
+    prompt,
+    async () => new Response('{"error":"bad key key-123"}', { status: 401 }),
+  );
+  assertFailure(denied, "failed");
+  if (!denied.ok) {
+    assert.match(denied.detail, /^HTTP 401: /);
+    assert.ok(!denied.detail.includes("key-123"));
   }
 });
 

@@ -86,13 +86,13 @@ test("readConfig picks the model from the AI base url", () => {
   const base = { BOT_TOKEN: "token", DATABASE_URL: "postgres://db" };
   assert.deepEqual(readConfig({ ...base, AI_API_KEY: "key", AI_BASE_URL: "https://api.groq.com/openai/v1/" }).ai, {
     apiKey: "key",
-    model: "qwen/qwen3-32b",
+    model: "qwen/qwen3.8-27b",
     baseUrl: "https://api.groq.com/openai/v1/",
   });
   assert.equal(
     readConfig({ ...base, AI_API_KEY: "key", AI_BASE_URL: "https://api.groq.com/openai/v1/", AI_MODEL: "  " }).ai
       ?.model,
-    "qwen/qwen3-32b",
+    "qwen/qwen3.8-27b",
   );
   assert.equal(
     readConfig({ ...base, AI_API_KEY: "key", AI_BASE_URL: "https://api.groq.com/openai/v1/", AI_MODEL: " custom " })

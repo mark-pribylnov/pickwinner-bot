@@ -1,6 +1,6 @@
 # AI answers to mentions
 
-Built. `docs/state.md` says what is live. This spec adds one feature: a group message that mentions the bot and is not a command gets one short answer from a cheap AI in Russian. The AI reads the group's game facts and cannot change anything. The running service uses Groq's OpenAI-compatible endpoint with `qwen/qwen3-32b`; the Gemini settings below remain the code default. See `docs/hosting.md`.
+Built. `docs/state.md` says what is live. This spec adds one feature: a group message that mentions the bot and is not a command gets one short answer from a cheap AI in Russian. The AI reads the group's game facts and cannot change anything. The running service uses Groq's OpenAI-compatible endpoint with `qwen/qwen3.8-27b`; the Gemini settings below remain the code default. See `docs/hosting.md`.
 
 ## Intent
 
@@ -172,7 +172,7 @@ type AiConfig = {
 | Variable | Default | Rule |
 | --- | --- | --- |
 | `AI_API_KEY` | none | Trimmed. Empty or missing means `ai: null` and the `ИИ пока не подключён.` line. Never committed. |
-| `AI_MODEL` | by base URL | Trimmed. Empty or missing uses the preset for the base URL: `api.groq.com` → `qwen/qwen3-32b`, `generativelanguage.googleapis.com` → `gemini-2.5-flash-lite`. Any non-empty model name overrides the preset. A key with an unknown base URL and no model fails startup with `AI_MODEL is required for this AI_BASE_URL`. |
+| `AI_MODEL` | by base URL | Trimmed. Empty or missing uses the preset for the base URL: `api.groq.com` → `qwen/qwen3.8-27b`, `generativelanguage.googleapis.com` → `gemini-2.5-flash-lite`. Any non-empty model name overrides the preset. A key with an unknown base URL and no model fails startup with `AI_MODEL is required for this AI_BASE_URL`. |
 | `AI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai/` | Trimmed. Empty or missing uses the default. A non-empty value must be an `https:` URL ending with `/`, or startup fails with `AI_BASE_URL must be an https URL ending with /`. Changing provider means changing this and the key; the model follows the base URL. |
 
 The base URL must be `https:` because the key travels in the `Authorization` header. A local `http://` test server is passed directly to the AI client in tests, not read from config.

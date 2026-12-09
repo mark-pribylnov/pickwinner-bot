@@ -12,7 +12,7 @@ A Telegram bot for a group. The game and every reply are in Russian.
 - `/me` shows your count for the active prize and your combined total.
 - `/rules` shows the rules.
 
-Mention the bot in a group to ask it something: `who won today @pickwinner_bot`. The hosted service answers with `qwen/qwen3-32b` on Groq, in Russian, using the same stats the commands show plus today's winners. It cannot register, draw, change a prize, or run a command. Without `AI_API_KEY`, mentions answer `ИИ пока не подключён.`
+Mention the bot in a group to ask it something: `who won today @pickwinner_bot`. The hosted service answers with `qwen/qwen3.8-27b` on Groq, in Russian, using the same stats the commands show plus today's winners. It cannot register, draw, change a prize, or run a command. Without `AI_API_KEY`, mentions answer `ИИ пока не подключён.`
 
 The game day is a Moscow day (UTC+3). It resets at midnight Moscow, and `/rules` says so. Each prize is drawn once per day. Wins stay on the Telegram user id. The top 10 includes people who left, as long as their count is above 0.
 
@@ -36,7 +36,7 @@ npm install
 cp .env.example .env
 ```
 
-Put the token in `.env`. To let the bot answer mentions, set `AI_API_KEY`. The hosted service uses Groq with `AI_BASE_URL=https://api.groq.com/openai/v1/`. The model follows the base URL: Groq uses `qwen/qwen3-32b`, Google uses `gemini-2.5-flash-lite`. Set `AI_MODEL` only to override it. To change provider, change only `AI_BASE_URL` and `AI_API_KEY`.
+Put the token in `.env`. To let the bot answer mentions, set `AI_API_KEY`. The hosted service uses Groq with `AI_BASE_URL=https://api.groq.com/openai/v1/`. The model follows the base URL: Groq uses `qwen/qwen3.8-27b`, Google uses `gemini-2.5-flash-lite`. Set `AI_MODEL` only to override it. To change provider, change only `AI_BASE_URL` and `AI_API_KEY`.
 
 Start Postgres with Docker:
 

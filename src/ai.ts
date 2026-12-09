@@ -51,7 +51,11 @@ export async function askAi(config: AiConfig, prompt: AiPrompt, fetchImpl: Fetch
     });
 
     if (!response.ok) {
-      return { ok: false, reason: response.status === 429 ? "rate_limit" : "failed", detail: `HTTP ${response.status}` };
+      return {
+        ok: false,
+        reason: response.status === 429 ? "rate_limit" : "failed",
+        detail: await upstreamDetail(response, config.apiKey),
+      };
     }
 
     const data = (await response.json()) as {
@@ -89,4 +93,16 @@ function detailOf(error: unknown, apiKey: string): string {
   const message = error instanceof Error ? error.message : String(error);
   const redacted = apiKey === "" ? message : message.split(apiKey).join("[key]");
   return redacted.slice(0, 500);
+}
+
+async function upstreamDetail(response: Response, apiKey: string): Promise<string> {
+  let body = "";
+  try {
+    body = (await response.text()).trim();
+  } catch {
+    // The body is optional. The status is the useful part.
+  }
+  const first = body.split("\n")[0] ?? "";
+  const clean = detailOf(first, apiKey).slice(0, 300);
+  return clean === "" ? `HTTP ${response.status}` : `HTTP ${response.status}: ${clean}`;
 }

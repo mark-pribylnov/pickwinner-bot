@@ -128,8 +128,8 @@ test("429 is the busy line and a 500 is the failed line", async (t) => {
   assert.deepEqual(
     entries.map((entry) => [entry.action, entry.message]),
     [
-      ["ai", "ai rate_limit: HTTP 429"],
-      ["ai", "ai failed: HTTP 500"],
+      ["ai", "ai rate_limit: HTTP 429: slow down"],
+      ["ai", "ai failed: HTTP 500: nope"],
       ["ai", "ai empty: empty content"],
     ],
   );

@@ -19,7 +19,7 @@ export type AppConfig = {
 
 const defaultAiBaseUrl = "https://generativelanguage.googleapis.com/v1beta/openai/";
 const aiModels: Record<string, string> = {
-  "api.groq.com": "qwen/qwen3-32b",
+  "api.groq.com": "qwen/qwen3.8-27b",
   "generativelanguage.googleapis.com": "gemini-2.5-flash-lite",
 };
 

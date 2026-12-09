@@ -190,13 +190,15 @@ A group message that mentions the bot and is not a command gets one AI answer. T
 
 1. Open [console.groq.com/keys](https://console.groq.com/keys) and create a key. Copy it.
 2. Open Cloud Run, service `pickwinner`, **Containers**, **Variables & Secrets**, **Add variable**.
-3. Add `AI_API_KEY` with the key and `AI_BASE_URL` with `https://api.groq.com/openai/v1/`. Leave `AI_MODEL` unset. The model follows the base URL: Groq uses `qwen/qwen3-32b`, Google uses `gemini-2.5-flash-lite`. `qwen/qwen3-32b` accepts `reasoning_effort: none`, so the answer has no separate reasoning pass. Set `AI_MODEL` only to override the preset; it is required for another provider. `AI_BASE_URL` must be an `https` URL ending in `/`.
+3. Add `AI_API_KEY` with the key and `AI_BASE_URL` with `https://api.groq.com/openai/v1/`. Leave `AI_MODEL` unset. The model follows the base URL: Groq uses `qwen/qwen3.8-27b`, Google uses `gemini-2.5-flash-lite`. `qwen/qwen3.8-27b` accepts `reasoning_effort: none`, so the answer has no separate reasoning pass. If the service already has an `AI_MODEL`, change it to a model Groq still lists or remove it, because it overrides the preset. Set `AI_MODEL` only to override the preset; it is required for another provider. `AI_BASE_URL` must be an `https` URL ending in `/`.
+
+Groq retires models. `qwen/qwen3-32b` was shut down on 17 July 2026, and a service pinned to it answers `ИИ не ответил.` Check [console.groq.com/docs/models](https://console.groq.com/docs/models) before pinning `AI_MODEL`.
 4. Click **View diff & redeploy**, then **Deploy changes**.
 5. In the group, send `who won today @pickwinner_bot`. The bot answers in Russian.
 
 To switch to Google AI Studio, change only `AI_API_KEY` and `AI_BASE_URL` to `https://generativelanguage.googleapis.com/v1beta/openai/`; the model becomes `gemini-2.5-flash-lite`. The Google base URL is also the code default when `AI_BASE_URL` is unset.
 
-The free tier has per-minute and per-day limits. A 429 answer is `ИИ сейчас перегружен. Попробуйте ещё раз.`, and the log has the status. A missing key answers `ИИ пока не подключён.` and makes no AI call. The bot needs no extra account permissions. The key lives only in the Cloud Run variable and local `.env`; it never goes in git or chat.
+The free tier has per-minute and per-day limits. A 429 answer is `ИИ сейчас перегружен. Попробуйте ещё раз.`, and the log has the status and the provider message. A missing key answers `ИИ пока не подключён.` and makes no AI call. The bot needs no extra account permissions. The key lives only in the Cloud Run variable and local `.env`; it never goes in git or chat.
 
 ## BotFather: prize screen
 
@@ -230,7 +232,7 @@ A push to `main` builds a new revision and keeps those variables. If a push brea
 
 The `$1` budget email means something is being billed. Open Billing and check that minimum instances is still `0`.
 
-The token, both Neon strings, and the AI key live in local `.env` and in the Cloud Run variables. If the token leaks, revoke it in BotFather and put the new token in both places. If the AI key leaks, delete it at [aistudio.google.com/apikey](https://aistudio.google.com/apikey), create a new key, and put it in both places. If a Neon string leaks, reset it in Neon and put the new string in both places.
+The token, both Neon strings, and the AI key live in local `.env` and in the Cloud Run variables. If the token leaks, revoke it in BotFather and put the new token in both places. If the AI key leaks, delete it at the provider ([console.groq.com/keys](https://console.groq.com/keys) for Groq, [aistudio.google.com/apikey](https://aistudio.google.com/apikey) for Google), create a new key, and put it in both places. If a Neon string leaks, reset it in Neon and put the new string in both places.
 
 Deleting the Cloud Run service produces a new `https://…run.app` address. Set `WEBHOOK_URL` to the new address and deploy again.
 
