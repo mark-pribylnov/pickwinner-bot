@@ -20,7 +20,7 @@ const unreachableCodes = new Set([
   "ENETUNREACH",
 ]);
 
-export function failureLine(error: unknown, secrets: { token: string; databaseUrl: string }): string {
+export function failureLine(error: unknown, secrets: { token: string; databaseUrl: string; aiKey?: string }): string {
   if (isTooManyConnections(error)) return ru.dbBusy;
   if (isDatabaseUnreachable(error)) return ru.dbDown;
   if (error instanceof GrammyError) return ru.telegramRejected;
@@ -58,12 +58,21 @@ export function logStartupFailure(error: unknown): void {
 
 export async function reportFailure(
   error: unknown,
-  context: { action: string; chatId: string; userId: string; token: string; databaseUrl: string },
+  context: {
+    action: string;
+    chatId: string;
+    userId: string;
+    token: string;
+    databaseUrl: string;
+    aiKey?: string;
+  },
   send: (text: string) => Promise<void>,
 ): Promise<void> {
   logFailure({ action: context.action, chatId: context.chatId, userId: context.userId, error });
   try {
-    await send(failureLine(error, { token: context.token, databaseUrl: context.databaseUrl }));
+    await send(
+      failureLine(error, { token: context.token, databaseUrl: context.databaseUrl, aiKey: context.aiKey }),
+    );
   } catch (sendError) {
     logFailure({
       action: context.action,
@@ -122,8 +131,8 @@ function messageOf(node: object): string {
   return typeof message === "string" ? message : "";
 }
 
-function stripSecrets(text: string, secrets: { token: string; databaseUrl: string }): string {
-  const parts = [secrets.token, secrets.databaseUrl];
+function stripSecrets(text: string, secrets: { token: string; databaseUrl: string; aiKey?: string }): string {
+  const parts = [secrets.token, secrets.databaseUrl, secrets.aiKey ?? ""];
   try {
     const url = new URL(secrets.databaseUrl);
     parts.push(url.host, url.hostname);

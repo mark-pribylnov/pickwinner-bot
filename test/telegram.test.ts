@@ -63,6 +63,7 @@ function maintenanceBot() {
     botToken: "123:abc",
     databaseUrl: "postgres://localhost/pickwinner_test",
     maintenance: true,
+    ai: null,
     now: () => new Date(),
     randomIndex: () => 0,
     scriptIndex: () => 0,
@@ -104,6 +105,61 @@ function commandUpdate(id: number, text: string) {
     },
   } as never;
 }
+
+function mentionUpdate(id: number, text: string) {
+  const offset = text.indexOf("@");
+  const length = text.slice(offset).split(/\s/)[0]!.length;
+  return {
+    update_id: id,
+    message: {
+      message_id: id,
+      date: 0,
+      chat,
+      from,
+      text,
+      entities: [{ type: "mention", offset, length }],
+    },
+  } as never;
+}
+
+test("maintenance answers a mention of the bot", async () => {
+  const { bot, sent } = maintenanceBot();
+  await bot.handleUpdate(mentionUpdate(50, "@pickwinner_bot who won today"));
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0]?.startsWith("Прямо сейчас вносятся изменения"));
+});
+
+test("a mention of another bot, a bot sender, a caption, and a plain reply do nothing", async () => {
+  const { bot, sent } = maintenanceBot();
+  await bot.handleUpdate(mentionUpdate(51, "@another_bot who won today"));
+  await bot.handleUpdate({
+    update_id: 52,
+    message: {
+      message_id: 52,
+      date: 0,
+      chat,
+      from: { id: 6, is_bot: true, first_name: "Other" },
+      text: "@pickwinner_bot who won today",
+      entities: [{ type: "mention", offset: 0, length: 15 }],
+    },
+  } as never);
+  await bot.handleUpdate({
+    update_id: 53,
+    message: {
+      message_id: 53,
+      date: 0,
+      chat,
+      from,
+      caption: "@pickwinner_bot who won today",
+      caption_entities: [{ type: "mention", offset: 0, length: 15 }],
+    },
+  } as never);
+  await bot.handleUpdate({
+    update_id: 54,
+    message: { message_id: 54, date: 0, chat, from, text: "hello" },
+  } as never);
+  assert.deepEqual(sent, []);
+});
 
 test("maintenance answers a command the bot does not handle", async () => {
   const { bot, sent } = maintenanceBot();
@@ -161,6 +217,7 @@ test("a database failure during /play is a short line and the log keeps the caus
     botToken: token,
     databaseUrl: "postgres://db.example/app",
     maintenance: false,
+    ai: null,
     now: () => new Date(),
     randomIndex: () => 0,
     scriptIndex: () => 0,
@@ -220,6 +277,7 @@ function liveBot(rowCount: number) {
     botToken: "123:abc",
     databaseUrl: "postgres://localhost/pickwinner_test",
     maintenance: false,
+    ai: null,
     now: () => new Date(),
     randomIndex: () => 0,
     scriptIndex: () => 0,

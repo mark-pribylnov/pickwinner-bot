@@ -11,6 +11,7 @@ export type RouteDeps = {
   totalStats: (actor: Actor) => Promise<Reply>;
   me: (actor: Actor) => Promise<Reply>;
   prize: (actor: Actor, argument: string) => Promise<Reply>;
+  ask: (actor: Actor, text: string) => Promise<Reply>;
   memberLeft: (chatId: string, userId: string) => Promise<void>;
   memberJoined: (actor: Actor) => Promise<void>;
   botEntered: (chatId: string) => Promise<Reply | null>;
@@ -18,6 +19,7 @@ export type RouteDeps = {
 
 export type RouteEvent =
   | { kind: "command"; command: string; chatType: string; actor: Actor; argument?: string }
+  | { kind: "mention"; chatType: string; actor: Actor; text: string }
   | { kind: "left"; chatType: string; chatId: string; userId: string }
   | { kind: "joined"; chatType: string; actor: Actor }
   | { kind: "botEntered"; chatType: string; chatId: string; oldStatus: string; newStatus: string };
@@ -48,6 +50,10 @@ export async function route(event: RouteEvent, deps: RouteDeps): Promise<Reply |
     if (event.command === "me") return deps.me(event.actor);
     return null;
   }
+  if (event.kind === "mention") {
+    if (!isGroupChat(event.chatType)) return null;
+    return deps.ask(event.actor, event.text);
+  }
   if (!isGroupChat(event.chatType)) return null;
   if (event.kind === "botEntered") {
     if (!enteredFromOutside(event.oldStatus, event.newStatus)) return null;
@@ -66,7 +72,7 @@ export async function dispatch(
   deps: RouteDeps,
 ): Promise<Reply | null> {
   if (input.maintenance) {
-    if (input.event.kind === "command") return maintenanceMessage();
+    if (input.event.kind === "command" || input.event.kind === "mention") return maintenanceMessage();
     return null;
   }
   return route(input.event, deps);

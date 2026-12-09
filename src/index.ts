@@ -29,6 +29,7 @@ const bot = createBot(config.botToken, {
   pool,
   botToken: config.botToken,
   databaseUrl: config.databaseUrl,
+  ai: config.ai,
   now: () => new Date(),
   randomIndex: (length) => randomInt(0, length),
   scriptIndex: (length) => randomInt(0, length),

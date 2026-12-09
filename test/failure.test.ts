@@ -43,6 +43,12 @@ test("any other error is one sanitized line of at most 120 code units", () => {
   assert.equal(long, `Ошибка: ${"я".repeat(120)}`);
 });
 
+test("an AI key in an error is stripped from the short line", () => {
+  const line = failureLine(new Error("provider said key-123"), { ...secrets, aiKey: "key-123" });
+  assert.equal(line.includes("key-123"), false);
+  assert.match(line, /provider said/);
+});
+
 test("the log keeps the full error and a failed short line stops there", async () => {
   const error = new GrammyError(
     "Call to 'sendMessage' failed!",

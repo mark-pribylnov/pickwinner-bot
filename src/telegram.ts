@@ -1,6 +1,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { Bot, webhookCallback, type Api, type Context } from "grammy";
 import type { Pool } from "pg";
+import { ask as askAssistant } from "./assistant.js";
+import type { AiConfig } from "./config.js";
 import { maintenanceMessage } from "./copy.js";
 import { migrateChat } from "./db.js";
 import { deliver } from "./deliver.js";
@@ -21,6 +23,7 @@ import {
   type Actor,
 } from "./game.js";
 import type { MemberView } from "./members.js";
+import { botQuestion } from "./mentions.js";
 import { prizeApi, prizePage } from "./prize-screen.js";
 import type { Reply } from "./reply.js";
 import { dispatch, type RouteEvent } from "./route.js";
@@ -63,6 +66,7 @@ export type BotDeps = {
   pool: Pool;
   botToken: string;
   databaseUrl: string;
+  ai: AiConfig | null;
   randomIndex: (length: number) => number;
   scriptIndex: (length: number) => number;
   now: () => Date;
@@ -92,6 +96,18 @@ export function createBot(token: string, deps: BotDeps): Bot {
       });
     });
   }
+
+  bot.on("message:entities:mention", async (ctx) => {
+    await reply(ctx, deps, "mention", async () => {
+      if (!ctx.chat || !ctx.from || ctx.from.is_bot || !ctx.message?.text) return null;
+      const text = botQuestion({ text: ctx.message.text, entities: ctx.message.entities }, ctx.me.username ?? "");
+      if (text === null) return null;
+      return handle(
+        { kind: "mention", chatType: ctx.chat.type, actor: actorFrom(ctx.chat.id, ctx.from), text },
+        String(ctx.chat.id),
+      );
+    });
+  });
 
   bot.on("message:left_chat_member", async (ctx) => {
     await reply(ctx, deps, "left", async () => {
@@ -352,6 +368,7 @@ function routeDeps(deps: BotDeps, api: Api, chatId: string, botUsername: string)
     sublimeStats: (actor: Actor) => sublimeStats(deps.pool, actor),
     me: (actor: Actor) => meStats(deps.pool, actor),
     prize: (actor: Actor, argument: string) => prizeCommand(deps.pool, actor, argument, botUsername),
+    ask: (actor: Actor, text: string) => askAssistant(deps.pool, deps.ai, actor, text, deps.now()),
     memberLeft: (id: string, userId: string) => memberLeft(deps.pool, id, userId),
     memberJoined: (actor: Actor) => memberJoined(deps.pool, actor),
     botEntered: (id: string) => announceDefaultPrize(deps.pool, id),
@@ -413,6 +430,7 @@ function failureContext(deps: BotDeps, ctx: Context, action: string) {
     userId: ctx.from ? String(ctx.from.id) : "",
     token: deps.botToken,
     databaseUrl: deps.databaseUrl,
+    aiKey: deps.ai?.apiKey ?? "",
   };
 }
 

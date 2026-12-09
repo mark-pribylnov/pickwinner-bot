@@ -25,6 +25,10 @@ function spies(): RouteDeps & { calls: string[] } {
       calls.push(`prize:${argument}`);
       return textReply("ok");
     },
+    ask: async (_actor, text) => {
+      calls.push(`ask:${text}`);
+      return textReply("ok");
+    },
     memberLeft: async () => {
       calls.push("left");
     },
@@ -116,6 +120,28 @@ test("maintenance answers every command and calls nothing", async () => {
       );
     }
   }
+  assert.deepEqual(deps.calls, []);
+});
+
+test("a group mention asks the assistant with the stripped text", async () => {
+  const deps = spies();
+  const event: RouteEvent = { kind: "mention", chatType: "group", actor, text: "who won today" };
+  assert.deepEqual(await route(event, deps), textReply("ok"));
+  assert.deepEqual(deps.calls, ["ask:who won today"]);
+});
+
+test("a private or channel mention does nothing", async () => {
+  const deps = spies();
+  for (const chatType of ["private", "channel"]) {
+    assert.equal(await route({ kind: "mention", chatType, actor, text: "who won today" }, deps), null);
+  }
+  assert.deepEqual(deps.calls, []);
+});
+
+test("maintenance answers a mention with the maintenance line", async () => {
+  const deps = spies();
+  const event: RouteEvent = { kind: "mention", chatType: "group", actor, text: "who won today" };
+  assert.deepEqual(await dispatch({ maintenance: true, event }, deps), maintenanceMessage());
   assert.deepEqual(deps.calls, []);
 });
 
