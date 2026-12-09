@@ -1,5 +1,7 @@
 # AI Mention Answers Implementation Plan
 
+> **Status: built, but currently broken in the hosted service.** Every mention answers `ИИ не ответил. Попробуйте ещё раз.` Do not rebuild this feature. Read `docs/state.md` under **Needs a fix** first. The tasks below are the original build log.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A group message that mentions the bot and is not a command gets one short Russian answer from a free-tier Gemini model that has read the group's game facts and cannot change anything.

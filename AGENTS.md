@@ -10,9 +10,13 @@ Keep the current AI model named in the docs. The running service uses `qwen/qwen
 
 A doc that mentions the changed command, reply, or rule gets the new wording. Write the words a player sees. For the game, that is `docs/state.md`, `README.md`, and `bot-description.md`: the menu label, the `/help` line, and the reply. For hosting, that is `docs/hosting.md`. A handoff note in `docs/` that describes the changed behavior gets the same update.
 
+## Known broken
+
+- AI mention answers are built but do not work in the hosted service: every mention answers `ИИ не ответил. Попробуйте ещё раз.` Do not build the feature again. Start with the Cloud Run log line whose `action` is `ai` on service `pickwinner`, then check `AI_MODEL`, `AI_BASE_URL`, and `AI_API_KEY`. See `docs/state.md` under **Needs a fix**.
+
 ## Development state
 
-`docs/state.md` is the current picture of the app. It has three parts: what the app does, what it does not do, and what is planned. If nothing is planned, the planned part says so.
+`docs/state.md` is the current picture of the app. It has four parts: what the app does, what needs a fix, what it does not do, and what is planned. If nothing is planned, the planned part says so.
 
 A spec in `docs/superpowers/specs/` is a plan. `docs/state.md` says which spec is built and which spec is approved and still unbuilt. When they disagree, `docs/state.md` is the one to follow.
 
@@ -21,6 +25,7 @@ A file in `docs/superpowers/plans/` is a build log. Once `docs/state.md` says th
 Update `docs/state.md` in the same change as any player-facing or game-rule change.
 
 - A behavior you add goes under what the app does, written the way a player would notice it.
+- A built behavior that fails in the hosted service leaves what the app does and goes under needs a fix, with the first place to look.
 - A behavior you remove leaves that section and, if it is worth remembering, goes under what the app does not do.
 - A plan that is approved and not built goes under planned, with a link to its spec. Building it moves that entry into what the app does and removes it from planned.
 - A plan that is dropped is removed from planned. It is not described as something the app does.

@@ -1,6 +1,6 @@
 # AI answers to mentions
 
-Built. `docs/state.md` says what is live. This spec adds one feature: a group message that mentions the bot and is not a command gets one short answer from a cheap AI in Russian. The AI reads the group's game facts and cannot change anything. The running service uses Groq's OpenAI-compatible endpoint with `qwen/qwen3.8-27b`; the Gemini settings below remain the code default. See `docs/hosting.md`.
+Built, but not working in the hosted service. Do not rebuild it from this spec: read `docs/state.md` under **Needs a fix** first. `docs/state.md` says what is live. This spec adds one feature: a group message that mentions the bot and is not a command gets one short answer from a cheap AI in Russian. The AI reads the group's game facts and cannot change anything. The running service uses Groq's OpenAI-compatible endpoint with `qwen/qwen3.8-27b`; the Gemini settings below remain the code default. See `docs/hosting.md`.
 
 ## Intent
 

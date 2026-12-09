@@ -186,7 +186,7 @@ Send `/reg` in the group. The bot answers `Вы в игре.` (or `Эй, ты у
 
 ## Cloud Run: AI mention answers
 
-A group message that mentions the bot and is not a command gets one AI answer. The running service uses Groq, and its free tier is enough at this size.
+A group message that mentions the bot and is not a command is meant to get one AI answer. The running service uses Groq, and its free tier is enough at this size. The feature is built but currently broken; see **Current status** after step 5.
 
 1. Open [console.groq.com/keys](https://console.groq.com/keys) and create a key. Copy it.
 2. Open Cloud Run, service `pickwinner`, **Containers**, **Variables & Secrets**, **Add variable**.
@@ -194,7 +194,9 @@ A group message that mentions the bot and is not a command gets one AI answer. T
 
 Groq retires models. `qwen/qwen3-32b` was shut down on 17 July 2026, and a service pinned to it answers `ИИ не ответил.` Check [console.groq.com/docs/models](https://console.groq.com/docs/models) before pinning `AI_MODEL`.
 4. Click **View diff & redeploy**, then **Deploy changes**.
-5. In the group, send `who won today @pickwinner_bot`. The bot answers in Russian.
+5. In the group, send `who won today @pickwinner_bot`. The bot should answer in Russian.
+
+**Current status:** mention answers are built but not working. Every mention answers `ИИ не ответил. Попробуйте ещё раз.` Do not change the code first. Open **Logs** on service `pickwinner`, find the entry whose `action` is `ai`, then check `AI_MODEL`, `AI_BASE_URL`, and `AI_API_KEY`. `docs/state.md` under **Needs a fix** has the rest.
 
 To switch to Google AI Studio, change only `AI_API_KEY` and `AI_BASE_URL` to `https://generativelanguage.googleapis.com/v1beta/openai/`; the model becomes `gemini-2.5-flash-lite`. The Google base URL is also the code default when `AI_BASE_URL` is unset.
 

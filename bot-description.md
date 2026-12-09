@@ -18,7 +18,7 @@ A Telegram bot for a group. The game and every reply are in Russian.
 
 ## Talking to the bot
 
-A group message that mentions the bot and is not a command gets one short answer from the free-tier `qwen/qwen3.8-27b` model on Groq, in Russian. The answer uses the group's active prize, stats, today's winners, and prize list. It cannot register, draw, change or delete a prize, or run a command. It needs `AI_API_KEY`; without it the bot says `ИИ пока не подключён.`. Private chats, captions, edited messages, and replies without a mention get no answer. There is no memory between mentions.
+A group message that mentions the bot and is not a command gets one short answer from the free-tier `qwen/qwen3.8-27b` model on Groq, in Russian. The answer uses the group's active prize, stats, today's winners, and prize list. It cannot register, draw, change or delete a prize, or run a command. It needs `AI_API_KEY`; without it the bot says `ИИ пока не подключён.`. Private chats, captions, edited messages, and replies without a mention get no answer. There is no memory between mentions. The feature is built but currently broken in the hosted service: every mention answers `ИИ не ответил. Попробуйте ещё раз.` See `docs/state.md` under **Needs a fix**.
 
 ## The game
 

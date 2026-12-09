@@ -2,7 +2,7 @@
 
 This file is the current picture of the app. Update it in the same change as any behavior change. The rule is in `AGENTS.md`.
 
-A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md` is what the first bot was built from. `2026-11-27-replace-sublime-design.md` is built. It replaced the English commands with the Russian draw. `docs/superpowers/plans/2026-11-27-replace-sublime.md` is the build log for that work. It still shows the old `/pidor` command names. Do not copy commands from it. The names in this file are the ones the bot uses. `2026-11-30-prizes-design.md` is built. `2026-11-30-prize-screen-theme-design.md` is built. `2026-12-01-delete-prize-design.md` is built. `2026-12-01-default-prize-design.md` is built. `2026-12-01-viral-capacity-design.md` is a backlog map of the limits under many groups. It chooses no size and no fix, and it is not a build. `2026-12-09-ai-mentions-design.md` is built.
+A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md` is what the first bot was built from. `2026-11-27-replace-sublime-design.md` is built. It replaced the English commands with the Russian draw. `docs/superpowers/plans/2026-11-27-replace-sublime.md` is the build log for that work. It still shows the old `/pidor` command names. Do not copy commands from it. The names in this file are the ones the bot uses. `2026-11-30-prizes-design.md` is built. `2026-11-30-prize-screen-theme-design.md` is built. `2026-12-01-delete-prize-design.md` is built. `2026-12-01-default-prize-design.md` is built. `2026-12-01-viral-capacity-design.md` is a backlog map of the limits under many groups. It chooses no size and no fix, and it is not a build. `2026-12-09-ai-mentions-design.md` is built, but its mention answers do not work in the hosted service. See **Needs a fix**.
 
 ## Has
 
@@ -22,7 +22,11 @@ A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md`
 - An unexpected failure sends one short cause to the chat, or to the prize screen. Telegram's own error text stays in the log, with the message and the stack. A request Cloud Run never runs has no chat line. It shows on the service `pickwinner`, tab **Logs**.
 - `npm run dev` runs with `MAINTENANCE=1`. It long-polls with the token in `.env`, does not play, saves nothing, and answers every command with the maintenance line. The prize screen saves nothing and shows that same text. The part after `Попробуйте позже` is a spoiler in the chat. While it runs, Cloud Run does not receive commands. Stopping it does not register the webhook again.
 - Group privacy stays enabled in BotFather (`/setprivacy` → **Enable**). The group member list shows **нет доступа к сообщениям**. The bot receives its own commands, replies to itself, mentions, and join/leave notices. It does not receive ordinary chat.
-- A group text message that mentions the bot, without a command, gets one short answer from `qwen/qwen3.8-27b` on Groq, in Russian. The answer reads the active prize, the live prizes, the registered count, `/stats`, `/all`, `/total`, `/old`, the sender's `/me`, and today's winners. It cannot register, draw, change or delete a prize, or run a command. It needs `AI_API_KEY`; without it the mention gets `ИИ пока не подключён.`
+
+## Needs a fix
+
+- AI mention answers are built but do not work in the hosted service: every mention answers `ИИ не ответил. Попробуйте ещё раз.` Do not build the feature again. Start with the Cloud Run log line whose `action` is `ai` on service `pickwinner`, then check `AI_MODEL`, `AI_BASE_URL`, and `AI_API_KEY`. The code preset is `qwen/qwen3.8-27b` on Groq; an explicit `AI_MODEL` overrides the preset, and `qwen/qwen3-32b` was shut down on 17 July 2026. Spec: `docs/superpowers/specs/2026-12-09-ai-mentions-design.md`. Plan: `docs/superpowers/plans/2026-12-09-ai-mentions.md`.
+- The intended answer reads the active prize, the live prizes, the registered count, `/stats`, `/all`, `/total`, `/old`, the sender's `/me`, and today's winners. It cannot register, draw, change or delete a prize, or run a command. Without `AI_API_KEY` it says `ИИ пока не подключён.`
 
 ## Has not
 
