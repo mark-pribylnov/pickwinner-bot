@@ -6,6 +6,8 @@ Update the docs in the same change as the code. Do not finish the change while a
 
 A change that affects development or hosting gets the docs updated too: a new environment variable, a setup step, a deploy step, a new dependency, or a new required service. That is `README.md` for local setup, `docs/hosting.md` for the hosted service, and `AGENTS.md` when the rule for future work changes.
 
+Keep the current AI model named in the docs. The running service uses `qwen/qwen3-32b` on Groq. When the model changes, update `docs/state.md`, `README.md`, `bot-description.md`, and `docs/hosting.md` in the same change.
+
 A doc that mentions the changed command, reply, or rule gets the new wording. Write the words a player sees. For the game, that is `docs/state.md`, `README.md`, and `bot-description.md`: the menu label, the `/help` line, and the reply. For hosting, that is `docs/hosting.md`. A handoff note in `docs/` that describes the changed behavior gets the same update.
 
 ## Development state
