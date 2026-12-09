@@ -4,6 +4,8 @@
 
 Update the docs in the same change as the code. Do not finish the change while a doc still describes the old behavior.
 
+A change that affects development or hosting gets the docs updated too: a new environment variable, a setup step, a deploy step, a new dependency, or a new required service. That is `README.md` for local setup, `docs/hosting.md` for the hosted service, and `AGENTS.md` when the rule for future work changes.
+
 A doc that mentions the changed command, reply, or rule gets the new wording. Write the words a player sees. For the game, that is `docs/state.md`, `README.md`, and `bot-description.md`: the menu label, the `/help` line, and the reply. For hosting, that is `docs/hosting.md`. A handoff note in `docs/` that describes the changed behavior gets the same update.
 
 ## Development state
@@ -23,6 +25,12 @@ Update `docs/state.md` in the same change as any player-facing or game-rule chan
 - Do not leave an entry for a behavior the code does not have.
 
 Keep each entry short. Link the spec for the design. Do not paste the spec into `docs/state.md`.
+
+## Planning and building
+
+A feature is built in two sessions: plan in one, implement in another. The planning session ends when the spec is approved and the plan is written and self-reviewed. It does not write product code. Do not rush to build right after the spec is approved.
+
+A plan in `docs/superpowers/plans/` is decisions, not a code transcript. Put the files, signatures, exact values, test names, and assertions. Do not paste whole test files or function bodies. If a plan is several times longer than its spec, or is mostly code blocks, it is a transcript — shorten it.
 
 ## Hosting
 

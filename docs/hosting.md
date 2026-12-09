@@ -190,7 +190,7 @@ A group message that mentions the bot and is not a command gets one AI answer. T
 
 1. Open [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and create a key. Copy it.
 2. Open Cloud Run, service `pickwinner`, **Containers**, **Variables & Secrets**, **Add variable**.
-3. Name `AI_API_KEY`, value the key. The model is `gemini-2.5-flash-lite` by default. For another model, add `AI_MODEL`. For another OpenAI-compatible provider, add `AI_BASE_URL`; it must be an `https` URL ending in `/`.
+3. Add `AI_API_KEY` with the key. Add `AI_MODEL` with `gemini-2.5-flash-lite` and `AI_BASE_URL` with `https://generativelanguage.googleapis.com/v1beta/openai/`. The running service sets all three explicitly. For another model, change `AI_MODEL`. For another OpenAI-compatible provider, change `AI_BASE_URL`; it must be an `https` URL ending in `/`.
 4. Click **View diff & redeploy**, then **Deploy changes**.
 5. In the group, send `who won today @pickwinner_bot`. The bot answers in Russian.
 
@@ -221,7 +221,7 @@ To change the URL later, send `/myapps`, choose the bot, choose `prize`, and edi
 Leave these Cloud Run settings as they are:
 
 - Minimum instances `0`, billing **Request-based**. Minimum `1` keeps a container up all night and starts a bill.
-- All five variables: `BOT_TOKEN`, `DATABASE_URL` (the `-pooler` string), `WEBHOOK_SECRET`, `WEBHOOK_URL`, `AI_API_KEY`.
+- All seven variables: `BOT_TOKEN`, `DATABASE_URL` (the `-pooler` string), `WEBHOOK_SECRET`, `WEBHOOK_URL`, `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL`.
 - Public access and ingress **All**.
 
 A push to `main` builds a new revision and keeps those variables. If a push breaks the bot, open the service, go to **Revisions**, and send traffic back to the previous green revision.

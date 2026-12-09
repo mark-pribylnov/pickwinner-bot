@@ -36,7 +36,7 @@ npm install
 cp .env.example .env
 ```
 
-Put the token in `.env`. To let the bot answer mentions, put a Google AI Studio key in `AI_API_KEY`.
+Put the token in `.env`. To let the bot answer mentions, put a Google AI Studio key in `AI_API_KEY`. The model defaults to `gemini-2.5-flash-lite` and the endpoint to `https://generativelanguage.googleapis.com/v1beta/openai/`; set `AI_MODEL` and `AI_BASE_URL` only to override them.
 
 Start Postgres with Docker:
 
