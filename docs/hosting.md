@@ -19,7 +19,7 @@ The program decides the mode from the environment, in `src/config.ts`:
 - `WEBHOOK_SECRET` set: listen on `PORT` (Cloud Run sets this to `8080`). `GET /` responds with the text `ok`. Telegram must `POST` to `/telegram` and send the secret.
 - `WEBHOOK_URL` set as well: on startup the bot tells Telegram to deliver updates to `<that address>/telegram`. Any path you paste is replaced with `/telegram`. The value must be `https`.
 
-Cloud Run does not put its public `https://…run.app` address into the container. The address on the service page is for humans. The bot only sees `BOT_TOKEN`, `DATABASE_URL`, `WEBHOOK_SECRET`, `WEBHOOK_URL`, and `PORT`. That is why `WEBHOOK_URL` is typed in by hand after the first deploy.
+Cloud Run does not put its public `https://…run.app` address into the container. The address on the service page is for humans. The bot only sees `BOT_TOKEN`, `DATABASE_URL`, `WEBHOOK_SECRET`, `WEBHOOK_URL`, `PORT`, `AI_API_KEY`, `AI_MODEL`, and `AI_BASE_URL`. That is why `WEBHOOK_URL` is typed in by hand after the first deploy.
 
 `WEBHOOK_SECRET` is 1–256 characters and may contain only letters, digits, `_`, and `-`. `openssl rand -hex 32` produces a valid one.
 
@@ -67,7 +67,7 @@ In the project folder:
 cp .env.example .env
 ```
 
-`.env` is gitignored. Put the direct Neon string (no `-pooler`) in `DATABASE_URL`. Put the BotFather token in `BOT_TOKEN`. Do not add `WEBHOOK_SECRET` or `WEBHOOK_URL` on your machine. Do not point `TEST_DATABASE_URL` at Neon. Tests that see `TEST_DATABASE_URL` use it instead of the local database, and they must keep using a database whose name ends in `pickwinner_test`.
+`.env` is gitignored. Put the direct Neon string (no `-pooler`) in `DATABASE_URL`. Put the BotFather token in `BOT_TOKEN`. Put a Google AI Studio key in `AI_API_KEY` if you want mention answers. Do not add `WEBHOOK_SECRET` or `WEBHOOK_URL` on your machine. Do not point `TEST_DATABASE_URL` at Neon. Tests that see `TEST_DATABASE_URL` use it instead of the local database, and they must keep using a database whose name ends in `pickwinner_test`.
 
 Check Neon from the project folder:
 
@@ -143,13 +143,14 @@ Open **Containers, Networking, Security**. On the **Container** tab:
 - **Startup CPU boost:** on, when the checkbox is there.
 - Health checks, execution environment, and concurrency stay on their defaults.
 
-On **Variables & Secrets**, add these three. Type the values in the form. They do not go in git or in chat.
+On **Variables & Secrets**, add these four. Type the values in the form. They do not go in git or in chat.
 
 | Name | Value |
 | --- | --- |
 | `BOT_TOKEN` | the BotFather token |
 | `DATABASE_URL` | the Neon string with `-pooler` and `sslmode=verify-full` |
 | `WEBHOOK_SECRET` | the output of `openssl rand -hex 32` |
+| `AI_API_KEY` | the Google AI Studio key (optional; without it mentions say the AI is not connected) |
 
 Leave `WEBHOOK_URL` off this first deploy. The `https://…run.app` address does not exist until this deploy finishes.
 
@@ -183,6 +184,18 @@ The new revision calls Telegram `setWebhook`. The registered path is `<WEBHOOK_U
 
 Send `/reg` in the group. The bot answers `Вы в игре.` (or `Эй, ты уже в игре!` if you are registered). The first command after a quiet stretch can take about a second, because Cloud Run and Neon both wake up.
 
+## Cloud Run: AI mention answers
+
+A group message that mentions the bot and is not a command gets one AI answer. The key is a Google AI Studio key, and it is free at this size.
+
+1. Open [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and create a key. Copy it.
+2. Open Cloud Run, service `pickwinner`, **Containers**, **Variables & Secrets**, **Add variable**.
+3. Name `AI_API_KEY`, value the key. The model is `gemini-2.5-flash-lite` by default. For another model, add `AI_MODEL`. For another OpenAI-compatible provider, add `AI_BASE_URL`; it must be an `https` URL ending in `/`.
+4. Click **View diff & redeploy**, then **Deploy changes**.
+5. In the group, send `who won today @pickwinner_bot`. The bot answers in Russian.
+
+The free tier has per-minute and per-day limits. A 429 answer is `ИИ сейчас перегружен. Попробуйте ещё раз.`, and the log has the status. A missing key answers `ИИ пока не подключён.` and makes no AI call. The bot needs no extra Google permissions. The key lives only in the Cloud Run variable and local `.env`; it never goes in git or chat.
+
 ## BotFather: prize screen
 
 The button `Найти или создать` is an ordinary link. It looks like `https://t.me/<bot username>/prize?startapp=...` and it does not add `mode=compact`, so the screen opens at full height. Telegram opens that link only after this bot has a direct-link Mini App whose short name is `prize`. `Все призы` is the button under `Найти или создать`, and it opens the list in the same Mini App.
@@ -208,14 +221,14 @@ To change the URL later, send `/myapps`, choose the bot, choose `prize`, and edi
 Leave these Cloud Run settings as they are:
 
 - Minimum instances `0`, billing **Request-based**. Minimum `1` keeps a container up all night and starts a bill.
-- All four variables: `BOT_TOKEN`, `DATABASE_URL` (the `-pooler` string), `WEBHOOK_SECRET`, `WEBHOOK_URL`.
+- All five variables: `BOT_TOKEN`, `DATABASE_URL` (the `-pooler` string), `WEBHOOK_SECRET`, `WEBHOOK_URL`, `AI_API_KEY`.
 - Public access and ingress **All**.
 
 A push to `main` builds a new revision and keeps those variables. If a push breaks the bot, open the service, go to **Revisions**, and send traffic back to the previous green revision.
 
 The `$1` budget email means something is being billed. Open Billing and check that minimum instances is still `0`.
 
-The token and both Neon strings live in local `.env` and in the Cloud Run variables. If the token leaks, revoke it in BotFather and replace `BOT_TOKEN` in both places.
+The token, both Neon strings, and the AI key live in local `.env` and in the Cloud Run variables. If the token or the AI key leaks, replace it in both places; the token is revoked in BotFather.
 
 Deleting the Cloud Run service produces a new `https://…run.app` address. Set `WEBHOOK_URL` to the new address and deploy again.
 

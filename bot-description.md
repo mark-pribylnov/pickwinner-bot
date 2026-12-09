@@ -16,6 +16,10 @@ A Telegram bot for a group. The game and every reply are in Russian.
 
 `/start` and `/help` list the commands. The game commands work in group chats. In a private chat or a channel the bot says the game is for groups only.
 
+## Talking to the bot
+
+A group message that mentions the bot and is not a command gets one short answer from a free-tier Gemini model, in Russian. The answer uses the group's active prize, stats, today's winners, and prize list. It cannot register, draw, change or delete a prize, or run a command. It needs `AI_API_KEY`; without it the bot says `ИИ пока не подключён.`. Private chats, captions, edited messages, and replies without a mention get no answer. There is no memory between mentions.
+
 ## The game
 
 Each group has its own registered list, its own winners, and its own stats.

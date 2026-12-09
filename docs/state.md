@@ -2,7 +2,7 @@
 
 This file is the current picture of the app. Update it in the same change as any behavior change. The rule is in `AGENTS.md`.
 
-A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md` is what the first bot was built from. `2026-11-27-replace-sublime-design.md` is built. It replaced the English commands with the Russian draw. `docs/superpowers/plans/2026-11-27-replace-sublime.md` is the build log for that work. It still shows the old `/pidor` command names. Do not copy commands from it. The names in this file are the ones the bot uses. `2026-11-30-prizes-design.md` is built. `2026-11-30-prize-screen-theme-design.md` is built. `2026-12-01-delete-prize-design.md` is built. `2026-12-01-default-prize-design.md` is built. `2026-12-01-viral-capacity-design.md` is a backlog map of the limits under many groups. It chooses no size and no fix, and it is not a build.
+A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md` is what the first bot was built from. `2026-11-27-replace-sublime-design.md` is built. It replaced the English commands with the Russian draw. `docs/superpowers/plans/2026-11-27-replace-sublime.md` is the build log for that work. It still shows the old `/pidor` command names. Do not copy commands from it. The names in this file are the ones the bot uses. `2026-11-30-prizes-design.md` is built. `2026-11-30-prize-screen-theme-design.md` is built. `2026-12-01-delete-prize-design.md` is built. `2026-12-01-default-prize-design.md` is built. `2026-12-09-ai-mentions-design.md` is built. `2026-12-01-viral-capacity-design.md` is a backlog map of the limits under many groups. It chooses no size and no fix, and it is not a build.
 
 ## Has
 
@@ -22,6 +22,7 @@ A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md`
 - An unexpected failure sends one short cause to the chat, or to the prize screen. Telegram's own error text stays in the log, with the message and the stack. A request Cloud Run never runs has no chat line. It shows on the service `pickwinner`, tab **Logs**.
 - `npm run dev` runs with `MAINTENANCE=1`. It long-polls with the token in `.env`, does not play, saves nothing, and answers every command with the maintenance line. The prize screen saves nothing and shows that same text. The part after `Попробуйте позже` is a spoiler in the chat. While it runs, Cloud Run does not receive commands. Stopping it does not register the webhook again.
 - Group privacy stays enabled in BotFather (`/setprivacy` → **Enable**). The group member list shows **нет доступа к сообщениям**. The bot receives its own commands, replies to itself, mentions, and join/leave notices. It does not receive ordinary chat.
+- A group text message that mentions the bot, without a command, gets one short answer from a free-tier Gemini model, in Russian. The answer reads the active prize, the live prizes, the registered count, `/stats`, `/all`, `/total`, `/old`, the sender's `/me`, and today's winners. It cannot register, draw, change or delete a prize, or run a command. It needs `AI_API_KEY`; without it the mention gets `ИИ пока не подключён.`
 
 ## Has not
 
@@ -33,6 +34,7 @@ A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md`
 - A second bot token.
 - Access to every group message. BotFather privacy stays **Enable**. The member list must not say **имеет доступ к сообщениям**. The bot is not made a group admin to bypass that.
 - An allowlist of groups. Every group that adds the bot plays, with its own roster and scores. What gets tight under a rush of groups is in `docs/hosting.md` under **Many groups**: one token, two Cloud Run instances, the skit holding the webhook request, and Neon's connection limit. The backlog map of those limits, including the free Neon and Cloud Run allowances, is `docs/superpowers/specs/2026-12-01-viral-capacity-design.md`.
+- AI answers in a private chat or a channel, AI answers to a caption or an edited message, conversation memory, and AI-run commands.
 
 ## Planned
 

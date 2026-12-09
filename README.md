@@ -12,6 +12,8 @@ A Telegram bot for a group. The game and every reply are in Russian.
 - `/me` shows your count for the active prize and your combined total.
 - `/rules` shows the rules.
 
+Mention the bot in a group to ask it something: `who won today @pickwinner_bot`. A free-tier Gemini model answers in Russian, using the same stats the commands show plus today's winners. It cannot register, draw, change a prize, or run a command. Without `AI_API_KEY`, mentions answer `ИИ пока не подключён.`
+
 The game day is a Moscow day (UTC+3). It resets at midnight Moscow, and `/rules` says so. Each prize is drawn once per day. Wins stay on the Telegram user id. The top 10 includes people who left, as long as their count is above 0.
 
 `npm run dev` starts the bot in maintenance mode. It does not play. It answers every command with a maintenance line, and the part after `Попробуйте позже` is a spoiler. The prize screen saves nothing and shows that same text.
@@ -22,6 +24,7 @@ The game day is a Moscow day (UTC+3). It resets at midnight Moscow, and `/rules`
 
 - Node.js 22 or newer
 - A Telegram bot token from BotFather
+- A Google AI Studio key (optional, for mention answers)
 - Postgres, already running
 
 On your machine the bot waits on Telegram with long polling. Leave `WEBHOOK_SECRET` unset for that. On Cloud Run, set `WEBHOOK_SECRET` and the service listens for Telegram at `/telegram`. `WEBHOOK_URL` is the Cloud Run address, without a path. The bot registers `<that address>/telegram`.
@@ -33,7 +36,7 @@ npm install
 cp .env.example .env
 ```
 
-Put the token in `.env`.
+Put the token in `.env`. To let the bot answer mentions, put a Google AI Studio key in `AI_API_KEY`.
 
 Start Postgres with Docker:
 
