@@ -9,6 +9,7 @@ test("readConfig requires the token and the database url", () => {
     botToken: "token",
     databaseUrl: "postgres://db",
     webhook: null,
+    ai: null,
   });
 });
 
@@ -27,6 +28,7 @@ test("readConfig listens for a webhook when the secret is set", () => {
       botToken: "token",
       databaseUrl: "postgres://db",
       webhook: { secret: "abc_DEF-123", url: null, port: 8080 },
+      ai: null,
     },
   );
   assert.equal(
@@ -57,4 +59,32 @@ test("maintenance is on only for the exact flag", () => {
   assert.equal(maintenanceFrom({ MAINTENANCE: "1" }), true);
   assert.equal(maintenanceFrom({ MAINTENANCE: "true" }), false);
   assert.equal(maintenanceFrom({}), false);
+});
+
+test("readConfig builds the AI settings only when the key is set", () => {
+  const base = { BOT_TOKEN: "token", DATABASE_URL: "postgres://db" };
+  assert.equal(readConfig(base).ai, null);
+  assert.deepEqual(readConfig({ ...base, AI_API_KEY: " key " }).ai, {
+    apiKey: "key",
+    model: "gemini-2.5-flash-lite",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/",
+  });
+  assert.deepEqual(readConfig({ ...base, AI_API_KEY: "key", AI_MODEL: " gemini-2.0-flash ", AI_BASE_URL: " https://example.com/v1/ " }).ai, {
+    apiKey: "key",
+    model: "gemini-2.0-flash",
+    baseUrl: "https://example.com/v1/",
+  });
+  // blank model and base URL fall back to the defaults
+  assert.deepEqual(readConfig({ ...base, AI_API_KEY: "key", AI_MODEL: "  ", AI_BASE_URL: "  " }).ai, {
+    apiKey: "key",
+    model: "gemini-2.5-flash-lite",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/",
+  });
+});
+
+test("readConfig refuses a non-https AI base url", () => {
+  const base = { BOT_TOKEN: "token", DATABASE_URL: "postgres://db" };
+  assert.throws(() => readConfig({ ...base, AI_BASE_URL: "http://example.com/" }), /AI_BASE_URL/);
+  assert.throws(() => readConfig({ ...base, AI_BASE_URL: "not a url" }), /AI_BASE_URL/);
+  assert.throws(() => readConfig({ ...base, AI_BASE_URL: "https://example.com/v1" }), /AI_BASE_URL/);
 });

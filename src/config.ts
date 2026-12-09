@@ -4,11 +4,21 @@ export type WebhookConfig = {
   port: number;
 };
 
+export type AiConfig = {
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+};
+
 export type AppConfig = {
   botToken: string;
   databaseUrl: string;
   webhook: WebhookConfig | null;
+  ai: AiConfig | null;
 };
+
+const defaultAiModel = "gemini-2.5-flash-lite";
+const defaultAiBaseUrl = "https://generativelanguage.googleapis.com/v1beta/openai/";
 
 export function maintenanceFrom(env: NodeJS.ProcessEnv): boolean {
   return env.MAINTENANCE === "1";
@@ -22,9 +32,14 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
   if (botToken === "") throw new Error("BOT_TOKEN is required");
   if (databaseUrl === "") throw new Error("DATABASE_URL is required");
 
+  const apiKey = env.AI_API_KEY?.trim() ?? "";
+  const baseUrl = aiBaseUrl(env.AI_BASE_URL);
+  const model = env.AI_MODEL?.trim() || defaultAiModel;
+  const ai: AiConfig | null = apiKey === "" ? null : { apiKey, model, baseUrl };
+
   const secret = env.WEBHOOK_SECRET?.trim() ?? "";
   const rawUrl = env.WEBHOOK_URL?.trim() ?? "";
-  if (secret === "" && rawUrl === "") return { botToken, databaseUrl, webhook: null };
+  if (secret === "" && rawUrl === "") return { botToken, databaseUrl, webhook: null, ai };
   if (secret === "") throw new Error("WEBHOOK_SECRET is required");
   if (!secretPattern.test(secret)) {
     throw new Error("WEBHOOK_SECRET must be 1-256 letters, digits, underscores, or hyphens");
@@ -34,7 +49,23 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     botToken,
     databaseUrl,
     webhook: { secret, url: rawUrl === "" ? null : webhookUrl(rawUrl), port: portFrom(env.PORT) },
+    ai,
   };
+}
+
+function aiBaseUrl(value: string | undefined): string {
+  const raw = value?.trim() ?? "";
+  if (raw === "") return defaultAiBaseUrl;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error("AI_BASE_URL must be an https URL ending with /");
+  }
+  if (url.protocol !== "https:" || !raw.endsWith("/")) {
+    throw new Error("AI_BASE_URL must be an https URL ending with /");
+  }
+  return raw;
 }
 
 function portFrom(value: string | undefined): number {
