@@ -228,7 +228,7 @@ A push to `main` builds a new revision and keeps those variables. If a push brea
 
 The `$1` budget email means something is being billed. Open Billing and check that minimum instances is still `0`.
 
-The token, both Neon strings, and the AI key live in local `.env` and in the Cloud Run variables. If the token or the AI key leaks, replace it in both places; the token is revoked in BotFather.
+The token, both Neon strings, and the AI key live in local `.env` and in the Cloud Run variables. If the token leaks, revoke it in BotFather and put the new token in both places. If the AI key leaks, delete it at [aistudio.google.com/apikey](https://aistudio.google.com/apikey), create a new key, and put it in both places. If a Neon string leaks, reset it in Neon and put the new string in both places.
 
 Deleting the Cloud Run service produces a new `https://…run.app` address. Set `WEBHOOK_URL` to the new address and deploy again.
 

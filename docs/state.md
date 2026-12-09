@@ -2,7 +2,7 @@
 
 This file is the current picture of the app. Update it in the same change as any behavior change. The rule is in `AGENTS.md`.
 
-A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md` is what the first bot was built from. `2026-11-27-replace-sublime-design.md` is built. It replaced the English commands with the Russian draw. `docs/superpowers/plans/2026-11-27-replace-sublime.md` is the build log for that work. It still shows the old `/pidor` command names. Do not copy commands from it. The names in this file are the ones the bot uses. `2026-11-30-prizes-design.md` is built. `2026-11-30-prize-screen-theme-design.md` is built. `2026-12-01-delete-prize-design.md` is built. `2026-12-01-default-prize-design.md` is built. `2026-12-09-ai-mentions-design.md` is built. `2026-12-01-viral-capacity-design.md` is a backlog map of the limits under many groups. It chooses no size and no fix, and it is not a build.
+A spec in `docs/superpowers/specs/` is a plan. `2026-11-24-pickwinner-design.md` is what the first bot was built from. `2026-11-27-replace-sublime-design.md` is built. It replaced the English commands with the Russian draw. `docs/superpowers/plans/2026-11-27-replace-sublime.md` is the build log for that work. It still shows the old `/pidor` command names. Do not copy commands from it. The names in this file are the ones the bot uses. `2026-11-30-prizes-design.md` is built. `2026-11-30-prize-screen-theme-design.md` is built. `2026-12-01-delete-prize-design.md` is built. `2026-12-01-default-prize-design.md` is built. `2026-12-01-viral-capacity-design.md` is a backlog map of the limits under many groups. It chooses no size and no fix, and it is not a build. `2026-12-09-ai-mentions-design.md` is built.
 
 ## Has
 

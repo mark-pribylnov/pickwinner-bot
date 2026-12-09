@@ -1,6 +1,6 @@
 # AI answers to mentions
 
-Approved. Not built. `docs/state.md` says what is live. This spec adds one feature: a group message that mentions the bot and is not a command gets one short answer from a cheap AI in Russian. The AI reads the group's game facts and cannot change anything.
+Built. `docs/state.md` says what is live. This spec adds one feature: a group message that mentions the bot and is not a command gets one short answer from a cheap AI in Russian. The AI reads the group's game facts and cannot change anything.
 
 ## Intent
 
